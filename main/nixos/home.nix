@@ -148,7 +148,8 @@ in {
       pipe-viewer # youtube cli
       yt-dlp # youtube to mp3
       resources
-      lmstudio # local LLM chat with built-in model downloader
+      # 26.05 lmstudio 0.4.15 fails: gm rejects bundled icon
+      unstable.lmstudio # local LLM chat with built-in model downloader
       wm # output queries for scripts, niri or Hyprland
 
       ncdu
