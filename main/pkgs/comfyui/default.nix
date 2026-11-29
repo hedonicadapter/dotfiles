@@ -28,6 +28,7 @@ in
         libGL
         libdrm
         numactl
+        zstd
         elfutils
       ];
     runScript = run;

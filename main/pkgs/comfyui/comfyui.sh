@@ -59,7 +59,7 @@ get_wan22() {
 pick_gpu() {
   [[ -n "${HIP_VISIBLE_DEVICES:-}${ROCR_VISIBLE_DEVICES:-}" ]] && return
   local nodes=/sys/class/kfd/kfd/topology/nodes i=0 best=-1 best_ver=0 n ver
-  [[ -d "$nodes" ]] || return
+  [[ -d "$nodes" ]] || return 0
   for n in $(ls "$nodes" | sort -n); do
     ver=$(awk '$1=="gfx_target_version"{print $2}' "$nodes/$n/properties")
     [[ "${ver:-0}" -gt 0 ]] || continue # CPU node
