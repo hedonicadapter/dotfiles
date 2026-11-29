@@ -2,6 +2,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: {
   imports = [./hardware-configuration.nix];
@@ -26,6 +27,10 @@
 
   # GPU fan/power/clock control, works for iGPU and RX 9060 XT
   services.lact.enable = true;
+
+  # ComfyUI (ROCm PyTorch) needs /dev/kfd and /dev/dri render nodes
+  users.users.hedonicadapter.extraGroups = ["video" "render"];
+  environment.systemPackages = [pkgs.comfyui];
 
   # Projector colour and dimming follow the LIFX "home" group (niri)
   home-manager.users.hedonicadapter.services.anti-sleep-neglector-lifx.enable = true;
