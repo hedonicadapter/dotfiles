@@ -1,4 +1,4 @@
-# Desktop: Ryzen 7 9800X3D (iGPU until RX 9060 XT arrives), Asus TUF B850I
+# Desktop: Ryzen 7 9800X3D + RX 9060 XT (iGPU still present), Asus TUF B850I
 {
   config,
   lib,
