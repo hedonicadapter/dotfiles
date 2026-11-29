@@ -46,13 +46,15 @@ get_wan22() {
   fetch Comfy-Org/Wan-2.2 split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors diffusion_models/wan2.2_ti2v_5B_fp16.safetensors
   fetch Comfy-Org/Wan-2.2 split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
   fetch Comfy-Org/Wan-2.2 split_files/vae/wan2.2_vae.safetensors vae/wan2.2_vae.safetensors
-  # Reuse GGUF already downloaded through LM Studio, for "Unet Loader (GGUF)"
-  local lms="$HOME/.lmstudio/models/QuantStack/Wan2.2-TI2V-5B-GGUF"
-  if compgen -G "$lms/*.gguf" >/dev/null; then
+  # Low-VRAM alternative for "Unet Loader (GGUF)"; reuse LM Studio's copy if any
+  local gguf_name=Wan2.2-TI2V-5B-Q4_K_S.gguf lms
+  lms=$(find "$HOME/.lmstudio" "$HOME/.cache/lm-studio" -name "$gguf_name" -print -quit 2>/dev/null || true)
+  if [[ -n "$lms" && ! -e "$dir/models/unet/$gguf_name" ]]; then
     mkdir -p "$dir/models/unet"
-    ln -sf "$lms"/*.gguf "$dir/models/unet/"
-    echo "Linked GGUF models from LM Studio into models/unet."
+    ln -sfn "$lms" "$dir/models/unet/$gguf_name"
+    echo "Linked $gguf_name from LM Studio."
   fi
+  fetch QuantStack/Wan2.2-TI2V-5B-GGUF "$gguf_name" "unet/$gguf_name"
 }
 
 # Hide the iGPU from ROCm: pick the KFD GPU with the highest gfx target (dGPU)

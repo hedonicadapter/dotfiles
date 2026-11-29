@@ -21,6 +21,7 @@ in
         coreutils
         gnugrep
         gawk
+        findutils
         # Wheel runtime deps
         stdenv.cc.cc.lib
         zlib
