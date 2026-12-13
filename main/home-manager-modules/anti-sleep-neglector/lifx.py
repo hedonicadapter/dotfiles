@@ -3,7 +3,12 @@
 Polls the bulbs over the LIFX LAN protocol and writes a `lifx` sunsetr preset:
 bulb kelvin becomes the colour temperature, bulb brightness maps linearly onto
 gamma from LIFX_BRIGHTNESS_FLOOR (bulbs at 0%) to 100% (bulbs at 100%).
-Power is ignored: an off bulb still reports its last brightness and kelvin.
+Only bulbs that are on count. If every bulb is off, all of them count: an off
+bulb still reports its last brightness and kelvin.
+
+Replies are UDP and get lost, so each bulb's last reply is kept for MISSES polls.
+Otherwise a bulb would drop out of the average for one poll and the display
+would jump between its colour and the other bulbs'.
 
 While the bulbs answer, a marker in $XDG_RUNTIME_DIR tells the
 anti-sleep-neglector monitor to leave sunsetr alone. When they stop answering
@@ -46,7 +51,8 @@ CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 PRESET_FILE = CONFIG_HOME / "sunsetr/presets" / PRESET / "sunsetr.toml"
 MARKER = Path(os.environ["XDG_RUNTIME_DIR"]) / "anti-sleep-neglector-lifx"
 
-# Polls without an answer before handing back to the monitor
+# Polls without an answer before a bulb is forgotten; with none left, the
+# monitor takes back over
 MISSES = 3
 # How long to collect replies to one query
 REPLY_WINDOW = 1.0
@@ -71,7 +77,7 @@ def packet(msg_type):
 
 
 def query(sock):
-    """Return {mac: {"location", "group", "state": (brightness, kelvin)}}.
+    """Return {mac: {"location", "group", "state": (brightness, kelvin), "on"}}.
 
     Brightness is 16-bit. A bulb may lack keys whose reply got lost.
     """
@@ -94,11 +100,33 @@ def query(sock):
             label = data[HEADER + 16:HEADER + 48].split(b"\0", 1)[0]
             bulb = bulbs.setdefault(mac, {})
             bulb[LABELS[msg_type]] = label.decode(errors="replace").strip()
-        elif msg_type == LIGHT_STATE and len(data) >= HEADER + 8:
-            # Payload: hue, saturation, brightness, kelvin, ...
-            _, _, brightness, kelvin = struct.unpack_from("<4H", data, HEADER)
-            bulbs.setdefault(mac, {})["state"] = (brightness, kelvin)
+        elif msg_type == LIGHT_STATE and len(data) >= HEADER + 12:
+            # Payload: hue, saturation, brightness, kelvin, reserved, power, ...
+            _, _, brightness, kelvin, _, power = struct.unpack_from(
+                "<4HhH", data, HEADER)
+            bulb = bulbs.setdefault(mac, {})
+            bulb["state"] = (brightness, kelvin)
+            bulb["on"] = power > 0
     return bulbs
+
+
+def remember(known, bulbs, poll):
+    """Merge one poll's replies into known, so a lost reply keeps the old values.
+
+    A bulb is dropped once MISSES polls pass without a light state from it.
+    """
+    for mac, bulb in bulbs.items():
+        entry = known.setdefault(mac, {"seen": poll})
+        entry.update(bulb)
+        if "state" in bulb:
+            entry["seen"] = poll
+    for mac in [m for m, b in known.items() if poll - b["seen"] >= MISSES]:
+        del known[mac]
+
+
+def followed(group):
+    """States of the bulbs that are on; of all of them if none is on."""
+    return [b["state"] for b in group if b["on"]] or [b["state"] for b in group]
 
 
 def matches(bulb):
@@ -171,30 +199,37 @@ def main():
 
     print(f"polling {' '.join(ADDRESSES)} for {GROUP!r} every {INTERVAL:g}s",
           flush=True)
-    last, missed, status = None, 0, None
+    known, poll, last, status = {}, 0, None, None
     try:
         while True:
+            poll += 1
             try:
-                bulbs = query(sock)
-                states = [b["state"] for b in bulbs.values() if matches(b)]
-                new_status = (f"following {len(states)} bulbs in {GROUP!r}"
-                              if states else describe(bulbs))
+                remember(known, query(sock), poll)
+                error = None
             except OSError as e:
                 # No network yet, interface down
-                states, new_status = [], f"query failed: {e}"
+                remember(known, {}, poll)
+                error = f"query failed: {e}"
+            group = [b for b in known.values() if matches(b)]
+            states = followed(group)
+            on = sum(b["on"] for b in group)
+            if not states:
+                new_status = error or describe(known)
+            elif on:
+                new_status = f"following the {on} of {len(group)} bulbs in {GROUP!r} that are on"
+            else:
+                new_status = f"all {len(group)} bulbs in {GROUP!r} are off, following them anyway"
             # Log changes only, not every poll
             if new_status != status:
                 print(new_status, flush=True)
                 status = new_status
 
             if states:
-                missed = 0
                 last = sync(states, last)
-            else:
-                missed += 1
-                if missed == MISSES and MARKER.exists():
-                    print("handing back to per-period presets", flush=True)
-                    release()
+            elif MARKER.exists():
+                # No bulb in the group has answered for MISSES polls
+                print("handing back to per-period presets", flush=True)
+                release()
             time.sleep(INTERVAL)
     finally:
         # Monitor takes over on its next tick

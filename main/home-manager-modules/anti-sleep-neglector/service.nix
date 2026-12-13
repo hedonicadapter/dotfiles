@@ -221,8 +221,9 @@ in {
         default = false;
         description = ''
           Whether to make sunsetr follow a LIFX group (niri only): bulb kelvin sets the
-          colour temperature, bulb brightness the dimming. Per-period presets resume when
-          the bulbs stop answering. Needs UDP `port` open in the NixOS firewall.
+          colour temperature, bulb brightness the dimming, averaged over the bulbs that
+          are on (all of them if none is). Per-period presets resume when the bulbs stop
+          answering. Needs UDP `port` open in the NixOS firewall.
         '';
       };
 
