@@ -88,6 +88,9 @@
       .recording .main {
         color: ${outputs.palette.base08};
       }
+      .keyboard-mode .main {
+        color: ${outputs.palette.base0A};
+      }
     }
 
     // Edge glow: on instantly, fades out when the class drops. Frame shadows
@@ -330,7 +333,8 @@
           // Same size so icons and labels share one baseline
           .bluetooth,
           .network,
-          .keyboard-battery {
+          .keyboard-battery,
+          .keyboard-mode {
             font-size: 18px;
           }
 

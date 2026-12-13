@@ -1,5 +1,5 @@
 import Gtk from "gi://Gtk?version=3.0";
-import { splitBattery, type SplitBattery } from "../../../keyboardBattery";
+import { splitBattery, type SplitBattery } from "../../../keyboard";
 
 const percent = (level: number | null) => (level === null ? "—" : `${level}%`);
 

@@ -1,5 +1,8 @@
-// Battery levels of both halves of a ZMK split keyboard, read from BlueZ GATT.
-// The central (right) half exposes its own Battery Service plus a proxy
+// ZMK split keyboard state read from BlueZ GATT: battery levels of both
+// halves, and the latched mode (GAME layer) from the firmware's layer-state
+// characteristic (charybdis-wireless-mini-zmk-firmware, modules/layer-state).
+//
+// Battery: the central (right) half exposes its own Battery Service plus a proxy
 // Battery Service for the peripheral (left), whose Battery Level carries a
 // User Description "Peripheral 0". BlueZ's battery plugin claims both services
 // (Battery1 only reflects the first) but still exports them read-only over
@@ -7,6 +10,8 @@
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { createState } from "ags";
+import { execAsync } from "ags/process";
+import { session } from "./session";
 
 const DEVICE_NAME = /charybdis/i;
 const POLL_SECONDS = 60;
@@ -18,6 +23,12 @@ const CHARACTERISTIC = "org.bluez.GattCharacteristic1";
 const DESCRIPTOR = "org.bluez.GattDescriptor1";
 const BATTERY_LEVEL_UUID = "00002a19-0000-1000-8000-00805f9b34fb";
 const USER_DESCRIPTION_UUID = "00002901-0000-1000-8000-00805f9b34fb";
+// Active-layer bitmask, uint32 little-endian, bit N = layer N
+const LAYER_STATE_UUID = "2b6f4c3a-0d1e-4a5b-9c7d-6e8f10213201";
+
+// Latched layers worth showing, by keymap index (config/keymaps/qwerty.keymap).
+// Momentary layers (NUM, NAV, ...) are ignored
+const MODES: { layer: number; name: string }[] = [{ layer: 4, name: "GAME" }];
 
 export type SplitBattery = {
   connected: boolean;
@@ -33,6 +44,9 @@ export const [splitBattery, setSplitBattery] = createState<SplitBattery>({
   right: null,
 });
 
+// Name of the active mode, null on the base layer or when disconnected
+export const [keyboardMode, setKeyboardMode] = createState<string | null>(null);
+
 type Half = "left" | "right";
 type Objects = Record<string, Record<string, Record<string, any>>>;
 
@@ -42,6 +56,10 @@ const bus = Gio.DBus.system;
 let devicePath: string | null = null;
 // Characteristic path -> half it reports
 let characteristics = new Map<string, Half>();
+let layerPath: string | null = null;
+// False until the first read after (re)connecting: BlueZ's cached Value can be
+// stale, and that read also arrives as PropertiesChanged
+let modeLive = false;
 let scanning: Promise<void> | null = null;
 let rescanQueued = false;
 let started = false;
@@ -68,6 +86,32 @@ async function readBytes(path: string, iface: string): Promise<Uint8Array> {
 // ZMK reports 0 for a peripheral it hasn't heard from yet
 function level(bytes: Uint8Array | undefined): number | null {
   return bytes && bytes.length > 0 && bytes[0] > 0 ? bytes[0] : null;
+}
+
+function modeOf(bytes: Uint8Array | undefined): string | null {
+  if (!bytes || bytes.length < 4) return null;
+  const mask = (bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24)) >>> 0;
+  return MODES.find((m) => mask & (1 << m.layer))?.name ?? null;
+}
+
+function play(cmd: string | undefined) {
+  if (cmd) execAsync(["bash", "-c", cmd]).catch((e) => console.error("keyboard: sound failed", e));
+}
+
+// Sound only for switches seen as they happen, not reads on (re)connect
+function setMode(mode: string | null, audible: boolean) {
+  if (mode === keyboardMode.peek()) return;
+  setKeyboardMode(mode);
+  if (audible) play(mode ? session.sounds?.keyboardModeOn : session.sounds?.keyboardModeOff);
+}
+
+async function readMode() {
+  if (!layerPath) return;
+  try {
+    setMode(modeOf(await readBytes(layerPath, CHARACTERISTIC)), false);
+  } catch (e) {
+    console.error("keyboard: reading layer state failed", e);
+  }
 }
 
 function publish(patch: Partial<SplitBattery>) {
@@ -110,11 +154,23 @@ async function scan() {
 
   devicePath = path;
   characteristics = new Map();
+  layerPath = null;
+  modeLive = false;
 
   if (!path || !ifaces[DEVICE].Connected || !ifaces[DEVICE].ServicesResolved) {
     publish({ connected: false, name: ifaces?.[DEVICE].Alias ?? "", left: null, right: null });
+    setMode(null, false);
     return;
   }
+
+  // Missing on firmware without modules/layer-state
+  layerPath =
+    Object.keys(objects).find(
+      (p) =>
+        p.startsWith(`${path}/`) &&
+        objects[p][CHARACTERISTIC]?.UUID === LAYER_STATE_UUID,
+    ) ?? null;
+  if (layerPath) call(layerPath, CHARACTERISTIC, "StartNotify", null, "()").catch(() => {});
 
   // Object paths embed handles in hex, so sorting orders them like the device does
   const charPaths = Object.keys(objects)
@@ -153,7 +209,8 @@ async function scan() {
     right: values.right ?? null,
   });
 
-  await readLevels();
+  await Promise.all([readLevels(), readMode()]);
+  modeLive = true;
 }
 
 async function readLevels() {
@@ -186,7 +243,9 @@ function rescan() {
 function onPropertiesChanged(path: string, params: GLib.Variant) {
   const [iface, changed] = params.recursiveUnpack() as [string, Record<string, any>];
 
-  if (iface === CHARACTERISTIC) {
+  if (iface === CHARACTERISTIC && path === layerPath) {
+    if ("Value" in changed) setMode(modeOf(changed.Value), modeLive);
+  } else if (iface === CHARACTERISTIC) {
     const half = characteristics.get(path);
     if (half && "Value" in changed) publish({ [half]: level(changed.Value) });
   } else if (iface === BATTERY && path === devicePath && !characteristics.size) {
@@ -237,8 +296,10 @@ export function connect() {
   }
 
   GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, POLL_SECONDS, () => {
-    if (characteristics.size) readLevels();
-    else rescan();
+    if (characteristics.size) {
+      readLevels();
+      readMode();
+    } else rescan();
     return GLib.SOURCE_CONTINUE;
   });
 

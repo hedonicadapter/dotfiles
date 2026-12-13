@@ -54,6 +54,9 @@
     windowClose = oxygen "window-close";
     bluetoothConnect = ocean "device-added";
     bluetoothDisconnect = ocean "device-removed";
+    # Charybdis GAME layer on/off, played by ags/keyboard.ts
+    keyboardModeOn = ocean "service-login";
+    keyboardModeOff = ocean "service-logout";
   };
 
   animations = import ./animations.nix;

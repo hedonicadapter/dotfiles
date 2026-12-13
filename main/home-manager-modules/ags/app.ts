@@ -13,7 +13,7 @@ import {
   toggleAudioSettings,
 } from "./widget/components/Bar/AudioSettingsComponent";
 import { connect as connectCompositor } from "./compositor";
-import { connect as connectKeyboardBattery } from "./keyboardBattery";
+import { connect as connectKeyboard } from "./keyboard";
 
 const style = await readFileAsync("style.scss");
 const convertedToCss = await execAsync(
@@ -25,7 +25,7 @@ app.start({
   icons: `${SRC}/icons`,
   main() {
     connectCompositor();
-    connectKeyboardBattery();
+    connectKeyboard();
 
     // Layer surfaces die with their output — rebuild per-monitor windows on hotplug
     const teardown = new Map<Gdk.Monitor, () => void>();

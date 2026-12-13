@@ -5,6 +5,8 @@ import { readFile } from "ags/file";
 type Session = {
   animations?: Record<string, any>;
   screenGap?: number;
+  // Shell commands from compositor/default.nix `sounds`
+  sounds?: Record<string, string>;
 };
 
 function load(): Session {
