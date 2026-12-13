@@ -1,5 +1,5 @@
 resize_algorithm = none
-hotspot_x = 0.18
+hotspot_x = 0.17
 hotspot_y = 0.07
 
 define_size = 24, left_ptr_watch_000.png, 60

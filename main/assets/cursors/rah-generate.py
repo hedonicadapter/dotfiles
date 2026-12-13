@@ -28,7 +28,13 @@ INK = (12, 10, 10)  # outline, close to the eye's blacks
 
 # Eye geometry in the 49px source (left_ptr_002.png)
 IRIS = (16.0, 27.0)
-TIP = (8.5, 3.5)
+TIP = (8.5, 3.5)  # centre of the beam's tip pixel (8, 3)
+# Hotspot for shapes that keep the beam. Hyprcursor and the XCursor build both
+# use round(hotspot_x * size) as the hotspot pixel, so TIP's pixel centre
+# (8.5/48 -> 0.18) would land one pixel right of the tip. 8.2/48 -> 0.17 and
+# 3.3/48 -> 0.07 round to pixel (8, 3) at 24/32/48 and the XCursor upscales,
+# and match left_ptr's own meta.hl.
+TIP_HOTSPOT = (8.2, 3.3)
 
 
 # --- source eye -------------------------------------------------------------
@@ -174,7 +180,7 @@ def shapes(src, body, beam):
     fd = ImageDraw.Draw(flare)
     for r, col in ((3.6, RED + (120,)), (2.2, RED + (255,)), (1.1, (255, 230, 220, 255))):
         fd.ellipse((s((TIP[0] - r, TIP[1] - r)) + s((TIP[0] + r, TIP[1] + r))), fill=col)
-    out["hand2"] = ([over(body, bright, at_base(glow(flare, 1.5, 0.8)))], 50, TIP)
+    out["hand2"] = ([over(body, bright, at_base(glow(flare, 1.5, 0.8)))], 50, TIP_HOTSPOT)
 
     # not-allowed: beam stopped by a red circle-slash
     c, r = (13.0, 11.0), 8.0
@@ -211,7 +217,7 @@ def shapes(src, body, beam):
             ld.ellipse(s((x - rad - 0.8, y - rad - 0.8)) + s((x + rad + 0.8, y + rad + 0.8)), fill=INK + (a,))
             ld.ellipse(s((x - rad, y - rad)) + s((x + rad, y + rad)), fill=RED + (a,))
         frames.append(over(src, at_base(glow(layer, 1.5, 0.6))))
-    out["left_ptr_watch"] = (frames, 60, TIP)
+    out["left_ptr_watch"] = (frames, 60, TIP_HOTSPOT)
 
     # text: laser I-beam
     out["xterm"] = (
