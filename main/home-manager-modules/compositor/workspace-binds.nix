@@ -1,31 +1,33 @@
-# Relative workspace binds for niri and Hyprland: the same keys on both, each
-# compositor maps `action` to its own command (niri/config.kdl.nix,
-# hyprland/hyprland.lua.nix). Down = next workspace, up = previous; neither wraps.
+# Vertical window/workspace binds for niri and Hyprland: the same keys on both,
+# each compositor maps `action` to its own commands (niri/config.kdl.nix,
+# hyprland/hyprland.lua.nix). Down = next workspace, up = previous; no wrapping.
 # Mod is Super. only: "niri" or "hyprland"; null = both.
 [
+  # Window below/above; with none there, the next/previous workspace.
+  # niri lands on that workspace's top window going down, bottom window going up
   {
     key = "J";
-    desc = "Focus workspace down";
-    action = "focusWorkspaceDown";
+    desc = "Focus window or workspace down";
+    action = "focusWindowOrWorkspaceDown";
   }
   {
     key = "K";
-    desc = "Focus workspace up";
-    action = "focusWorkspaceUp";
+    desc = "Focus window or workspace up";
+    action = "focusWindowOrWorkspaceUp";
   }
 
-  # Like Mod+Shift+<number>: the window goes, focus follows
+  # Move the window down/up; at the edge it goes to the next/previous workspace
   {
     mods = ["Mod" "Shift"];
     key = "J";
-    desc = "Move window to workspace down";
-    action = "moveWindowToWorkspaceDown";
+    desc = "Move window down or to workspace down";
+    action = "moveWindowOrToWorkspaceDown";
   }
   {
     mods = ["Mod" "Shift"];
     key = "K";
-    desc = "Move window to workspace up";
-    action = "moveWindowToWorkspaceUp";
+    desc = "Move window up or to workspace up";
+    action = "moveWindowOrToWorkspaceUp";
   }
 
   # Reorders the workspace itself; hyprsplit's numbered workspaces can't

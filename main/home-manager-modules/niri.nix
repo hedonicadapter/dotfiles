@@ -23,6 +23,32 @@
     '';
   };
 
+  # $1 = down|up. Window below/above; with none, the next/previous workspace,
+  # entered at its near edge (top window going down, bottom going up). Flash
+  # that screen edge when there's no workspace further either
+  focusWindowOrWorkspace = pkgs.writeShellApplication {
+    name = "niri-focus-window-or-workspace";
+    runtimeInputs = [pkgs.jq];
+    text = ''
+      dir=$1
+      window() { niri msg -j focused-window | jq -r '.id // "none"'; }
+      workspace() { niri msg -j workspaces | jq -r '.[] | select(.is_focused) | .id'; }
+
+      before=$(window)
+      niri msg action "focus-window-$dir"
+      [ "$before" != "$(window)" ] && exit 0
+
+      ws=$(workspace)
+      niri msg action "focus-workspace-$dir"
+      if [ "$ws" = "$(workspace)" ]; then
+        if [ "$dir" = down ]; then edge=bottom; else edge=top; fi
+        ${session.edgeHitCmd} "$edge" >/dev/null 2>&1 &
+        exit 0
+      fi
+      if [ "$dir" = down ]; then niri msg action focus-window-top; else niri msg action focus-window-bottom; fi
+    '';
+  };
+
   closeSound = pkgs.writeShellApplication {
     name = "niri-close-sound";
     runtimeInputs = [pkgs.jq];
@@ -72,6 +98,7 @@ in {
       inherit outputs session;
       inherit (pkgs) lib;
       focusOrFlash = "${focusOrFlash}/bin/niri-focus-or-flash";
+      focusWindowOrWorkspace = "${focusWindowOrWorkspace}/bin/niri-focus-window-or-workspace";
     };
 
     # Nvidia driver doesn't release VRAM back to the pool — niri creeps toward 1 GiB

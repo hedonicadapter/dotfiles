@@ -96,10 +96,10 @@
     Alt = "ALT";
   };
   workspaceAction = {
-    focusWorkspaceDown = ''hs.dsp.focus({ workspace = "+1" })'';
-    focusWorkspaceUp = ''hs.dsp.focus({ workspace = "-1" })'';
-    moveWindowToWorkspaceDown = ''hs.dsp.window.move({ workspace = "+1", follow = true })'';
-    moveWindowToWorkspaceUp = ''hs.dsp.window.move({ workspace = "-1", follow = true })'';
+    focusWindowOrWorkspaceDown = ''focus_window_or_workspace("d")'';
+    focusWindowOrWorkspaceUp = ''focus_window_or_workspace("u")'';
+    moveWindowOrToWorkspaceDown = ''move_window_or_to_workspace("d")'';
+    moveWindowOrToWorkspaceUp = ''move_window_or_to_workspace("u")'';
   };
   workspaceBind = b: let
     keys = concatStringsSep " + " (map (mod: mods.${mod}) b.mods ++ [b.key]);
@@ -325,7 +325,44 @@ in ''
     hl.bind(mainMod .. " + SHIFT + " .. key, hs.dsp.window.move({ workspace = i, follow = true }), { description = "Move to workspace " .. i })
   end
 
-  -- next/previous workspace on the focused monitor (hyprsplit, no wrapping)
+  -- J/K: window below/above, else the next/previous workspace on this monitor
+  -- (hyprsplit, no wrapping), landing on its last focused window. Flash the
+  -- edge when there's neither. hs.dsp.* return functions: call them directly
+  local function workspace_step(dir) return dir == "d" and "+1" or "-1" end
+  local function focus_window_or_workspace(dir)
+    local function focused()
+      local w = hl.get_active_window()
+      return w and w.address
+    end
+    return function()
+      local before = focused()
+      hl.dispatch(hl.dsp.focus({ direction = dir }))
+      if focused() ~= before then return end
+      hs.dsp.focus({ workspace = workspace_step(dir) })()
+      -- Both workspaces empty reads as unchanged too, so only flash from a window
+      if before and focused() == before then
+        hl.exec_cmd(${lua session.edgeHitCmd} .. " " .. edge_side[dir])
+      end
+    end
+  end
+
+  -- Shift+J/K: move the window down/up when something is there to move past
+  -- (probed by focusing that way and back), else to the next/previous workspace
+  local function move_window_or_to_workspace(dir)
+    return function()
+      local w = hl.get_active_window()
+      if not w then return end
+      hl.dispatch(hl.dsp.focus({ direction = dir }))
+      local neighbour = hl.get_active_window()
+      if neighbour and neighbour.address ~= w.address then
+        hl.dispatch(hl.dsp.focus({ window = w }))
+        hl.dispatch(hl.dsp.window.move({ direction = dir }))
+      else
+        hs.dsp.window.move({ workspace = workspace_step(dir), follow = true })()
+      end
+    end
+  end
+
   ${concatMapStringsSep "\n" workspaceBind (builtins.filter (b: b.only != "niri") session.workspaceBinds)}
 
   -- move/resize with mainMod + LMB/RMB drag

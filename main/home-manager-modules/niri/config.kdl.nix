@@ -5,6 +5,8 @@
   session,
   # Focus wrapper that flashes the screen edge when stuck, from niri.nix
   focusOrFlash,
+  # J/K focus script, from niri.nix
+  focusWindowOrWorkspace,
   ...
 }: let
   inherit (lib) boolToString concatMapStrings concatMapStringsSep concatStringsSep hasInfix mapAttrsToList optional;
@@ -61,10 +63,10 @@
   in "    ${concatStringsSep "+" (b.mods ++ [b.key])} ${concatStringsSep " " props} { ${action}; }\n";
 
   workspaceAction = {
-    focusWorkspaceDown = "focus-workspace-down";
-    focusWorkspaceUp = "focus-workspace-up";
-    moveWindowToWorkspaceDown = "move-window-to-workspace-down";
-    moveWindowToWorkspaceUp = "move-window-to-workspace-up";
+    focusWindowOrWorkspaceDown = "spawn ${str focusWindowOrWorkspace} \"down\"";
+    focusWindowOrWorkspaceUp = "spawn ${str focusWindowOrWorkspace} \"up\"";
+    moveWindowOrToWorkspaceDown = "move-window-down-or-to-workspace-down";
+    moveWindowOrToWorkspaceUp = "move-window-up-or-to-workspace-up";
     moveWorkspaceDown = "move-workspace-down";
     moveWorkspaceUp = "move-workspace-up";
   };
@@ -212,7 +214,7 @@ in ''
       Mod+M { maximize-window-to-edges; }
       Mod+Shift+M { fullscreen-window; }
 
-      // Mod+J/K: workspaces (compositor/workspace-binds.nix); arrows still move between windows
+      // Mod+J/K: window, else workspace (compositor/workspace-binds.nix); arrows: window only
       Mod+H     { spawn "${focusOrFlash}" "focus-column-or-monitor-left" "left"; }
       Mod+L     { spawn "${focusOrFlash}" "focus-column-or-monitor-right" "right"; }
       Mod+Left  { spawn "${focusOrFlash}" "focus-column-or-monitor-left" "left"; }
@@ -222,7 +224,7 @@ in ''
 
       // swap-window moves the window across columns, not the whole column.
       // Falls back to a column move when both columns hold a single window.
-      // Mod+Shift+J/K: move window to workspace (compositor/workspace-binds.nix)
+      // Mod+Shift+J/K: move window, else to workspace (compositor/workspace-binds.nix)
       Mod+Shift+H     { swap-window-left; }
       Mod+Shift+L     { swap-window-right; }
       Mod+Shift+Left  { swap-window-left; }
