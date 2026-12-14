@@ -59,6 +59,16 @@
       then "spawn-sh ${str b.cmd}"
       else "spawn ${str b.cmd}";
   in "    ${concatStringsSep "+" (b.mods ++ [b.key])} ${concatStringsSep " " props} { ${action}; }\n";
+
+  workspaceAction = {
+    focusWorkspaceDown = "focus-workspace-down";
+    focusWorkspaceUp = "focus-workspace-up";
+    moveWindowToWorkspaceDown = "move-window-to-workspace-down";
+    moveWindowToWorkspaceUp = "move-window-to-workspace-up";
+    moveWorkspaceDown = "move-workspace-down";
+    moveWorkspaceUp = "move-workspace-up";
+  };
+  workspaceBind = b: "    ${concatStringsSep "+" (b.mods ++ [b.key])} hotkey-overlay-title=${str b.desc} { ${workspaceAction.${b.action}}; }\n";
 in ''
   input {
       keyboard {
@@ -193,6 +203,7 @@ in ''
       Mod+Shift+Slash { show-hotkey-overlay; }
 
   ${concatMapStrings launcherBind session.launcherBinds}
+  ${concatMapStrings workspaceBind (builtins.filter (b: b.only != "hyprland") session.workspaceBinds)}
       Mod+W repeat=false { close-window; }
 
       Mod+Shift+F { toggle-window-floating; }
@@ -201,9 +212,8 @@ in ''
       Mod+M { maximize-window-to-edges; }
       Mod+Shift+M { fullscreen-window; }
 
+      // Mod+J/K: workspaces (compositor/workspace-binds.nix); arrows still move between windows
       Mod+H     { spawn "${focusOrFlash}" "focus-column-or-monitor-left" "left"; }
-      Mod+J     { spawn "${focusOrFlash}" "focus-window-down" "bottom"; }
-      Mod+K     { spawn "${focusOrFlash}" "focus-window-up" "top"; }
       Mod+L     { spawn "${focusOrFlash}" "focus-column-or-monitor-right" "right"; }
       Mod+Left  { spawn "${focusOrFlash}" "focus-column-or-monitor-left" "left"; }
       Mod+Down  { spawn "${focusOrFlash}" "focus-window-down" "bottom"; }
@@ -212,9 +222,8 @@ in ''
 
       // swap-window moves the window across columns, not the whole column.
       // Falls back to a column move when both columns hold a single window.
+      // Mod+Shift+J/K: move window to workspace (compositor/workspace-binds.nix)
       Mod+Shift+H     { swap-window-left; }
-      Mod+Shift+J     { move-window-down; }
-      Mod+Shift+K     { move-window-up; }
       Mod+Shift+L     { swap-window-right; }
       Mod+Shift+Left  { swap-window-left; }
       Mod+Shift+Down  { move-window-down; }

@@ -95,6 +95,15 @@
     Ctrl = "CTRL";
     Alt = "ALT";
   };
+  workspaceAction = {
+    focusWorkspaceDown = ''hs.dsp.focus({ workspace = "+1" })'';
+    focusWorkspaceUp = ''hs.dsp.focus({ workspace = "-1" })'';
+    moveWindowToWorkspaceDown = ''hs.dsp.window.move({ workspace = "+1", follow = true })'';
+    moveWindowToWorkspaceUp = ''hs.dsp.window.move({ workspace = "-1", follow = true })'';
+  };
+  workspaceBind = b: let
+    keys = concatStringsSep " + " (map (mod: mods.${mod}) b.mods ++ [b.key]);
+  in "hl.bind(${lua keys}, ${workspaceAction.${b.action}}, { description = ${lua b.desc} })";
   launcherBind = b: let
     keys = concatStringsSep " + " (map (mod: mods.${mod}) b.mods ++ [b.key]);
   in "hl.bind(${lua keys}, hl.dsp.exec_cmd(${lua b.cmd}), { description = ${lua b.desc}${optionalString b.locked ", locked = true"} })";
@@ -294,15 +303,12 @@ in ''
 
   hl.bind(mainMod .. " + H", focus_or_flash("l"), { description = "Focus left" })
   hl.bind(mainMod .. " + L", focus_or_flash("r"), { description = "Focus right" })
-  hl.bind(mainMod .. " + K", focus_or_flash("u"), { description = "Focus up" })
-  hl.bind(mainMod .. " + J", focus_or_flash("d"), { description = "Focus down" })
+  -- J/K: workspaces, rendered from compositor/workspace-binds.nix below
 
   hl.bind(mainMod .. " + up", hl.dsp.window.cycle_next(), { description = "Cycle windows" })
 
   hl.bind(mainMod .. " + SHIFT + H", hl.dsp.window.move({ direction = "l" }), { description = "Move left" })
   hl.bind(mainMod .. " + SHIFT + L", hl.dsp.window.move({ direction = "r" }), { description = "Move right" })
-  hl.bind(mainMod .. " + SHIFT + K", hl.dsp.window.move({ direction = "u" }), { description = "Move up" })
-  hl.bind(mainMod .. " + SHIFT + J", hl.dsp.window.move({ direction = "d" }), { description = "Move down" })
 
   hl.bind(mainMod .. " + CTRL + H", hl.dsp.window.resize({ x = -30, y = 0, relative = true }), { repeating = true, description = "Narrower" })
   hl.bind(mainMod .. " + CTRL + L", hl.dsp.window.resize({ x = 30, y = 0, relative = true }), { repeating = true, description = "Wider" })
@@ -318,6 +324,9 @@ in ''
     local key = (i == 10) and "0" or tostring(i)
     hl.bind(mainMod .. " + SHIFT + " .. key, hs.dsp.window.move({ workspace = i, follow = true }), { description = "Move to workspace " .. i })
   end
+
+  -- next/previous workspace on the focused monitor (hyprsplit, no wrapping)
+  ${concatMapStringsSep "\n" workspaceBind (builtins.filter (b: b.only != "niri") session.workspaceBinds)}
 
   -- move/resize with mainMod + LMB/RMB drag
   hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })

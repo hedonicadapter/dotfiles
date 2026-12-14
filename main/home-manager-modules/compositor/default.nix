@@ -76,6 +76,14 @@
   # Flashes that screen edge (ags/widget/Outline.tsx)
   edgeHitCmd = "ags request edge";
 
+  workspaceBinds = map (bind:
+    {
+      mods = ["Mod"];
+      only = null;
+    }
+    // bind)
+  (import ./workspace-binds.nix);
+
   launcherBinds = map (bind:
     {
       mods = ["Mod"];
