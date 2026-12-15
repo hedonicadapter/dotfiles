@@ -136,10 +136,7 @@
           margin-top: -1px;
         }
 
-        // base01 is the base16 status-bar background; keeps the bar readable
-        // over busy wallpapers
         .left {
-          background-color: ${outputs.palette.base01};
           border: 0.5px solid ${outputs.palette.base03};
           .workspaces {
             .workspace-indicator {
@@ -237,12 +234,7 @@
         .center {
           border: none;
 
-          // Only behind the title itself, not the whole center slot
           .title {
-            background-color: ${outputs.palette.base01};
-            padding-left: 7px;
-            padding-right: 7px;
-
             label {
               min-height:24px;
             }
@@ -250,7 +242,6 @@
         }
 
         .right {
-          background-color: ${outputs.palette.base01};
           border: 0.5px solid ${outputs.palette.base03};
           .notifications {
             background-color: ${outputs.palette.base00};
@@ -366,7 +357,6 @@
     }
     window.Dash {
       .panel {
-         background-color: ${outputs.palette.base00};
          border: 0.5px solid ${outputs.palette.base03};
       }
       .heading {
