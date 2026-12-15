@@ -18,6 +18,40 @@
   homeManagerQuery = "home-manager-options.extranix.com";
   clipboardHistoryQuery = "cliphist list | tofi | cliphist decode | wl-copy";
 
+  # Restart the desktop's own services: the bar, the circadian chain
+  # (period times, then brightness and the wallpaper, which Require it), the
+  # colour temperature and the niri helpers. Units not installed on this
+  # machine are skipped; ones whose Condition fails (niri-only units under
+  # Hyprland) are skipped by systemd.
+  reloadDesktop = pkgs.writeShellApplication {
+    name = "reload-desktop";
+    runtimeInputs = [pkgs.systemd pkgs.coreutils pkgs.libnotify];
+    text = ''
+      wanted=(
+        ags.service
+        anti-sleep-neglector.service
+        anti-sleep-neglector-monitor.service
+        anti-sleep-neglector-wallpaper.service
+        sunsetr.service
+        anti-sleep-neglector-lifx.service
+        niri-autotile.service
+        niri-close-sound.service
+        bluetooth-sounds.service
+        hintsd.service
+      )
+      mapfile -t units < <(systemctl --user list-unit-files --plain --no-legend "''${wanted[@]}" | cut -d' ' -f1)
+      (( ''${#units[@]} )) || exit 0
+
+      # Units that restarted too often refuse to start until this clears
+      systemctl --user reset-failed "''${units[@]}" 2>/dev/null || true
+
+      if ! systemctl --user restart "''${units[@]}"; then
+        failed=$(systemctl --user list-units --state=failed --plain --no-legend "''${units[@]}" | cut -d' ' -f1 | tr '\n' ' ')
+        notify-send -u critical "Reload desktop" "Failed: ''${failed:-see journalctl --user}"
+      fi
+    '';
+  };
+
   # Flip output between highest refresh @1x and highest resolution @1.5x
   hdmiModeToggle = pkgs.writeShellApplication {
     name = "output-mode-toggle";
@@ -269,8 +303,9 @@
     menu = [
       {
         key = "r";
-        desc = "RELOAD SHELL";
-        cmd = "systemctl --user restart ags";
+        desc = "RELOAD DESKTOP";
+        # Detached: restarting waits on the circadian lookup (up to 20 s offline)
+        cmd = "setsid -f ${lib.getExe reloadDesktop}";
       }
       {
         key = "z";
