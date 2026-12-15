@@ -136,7 +136,7 @@
           margin-top: -1px;
         }
 
-        // base01 is base16's status-bar background; keeps the bar readable
+        // base01 is the base16 status-bar background; keeps the bar readable
         // over busy wallpapers
         .left {
           background-color: ${outputs.palette.base01};

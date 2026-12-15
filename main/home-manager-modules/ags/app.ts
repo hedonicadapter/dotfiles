@@ -16,9 +16,15 @@ import { connect as connectCompositor } from "./compositor";
 import { connect as connectKeyboard } from "./keyboard";
 
 const style = await readFileAsync("style.scss");
-const convertedToCss = await execAsync(
-  `bash -c "echo '${style}' | sass --stdin"`,
-);
+// Stylesheet goes in as an argument, not pasted into the shell string, so
+// quotes and $ in it reach sass untouched
+const convertedToCss = await execAsync([
+  "bash",
+  "-c",
+  'printf "%s" "$1" | sass --stdin',
+  "sass-stdin",
+  style,
+]);
 
 app.start({
   css: convertedToCss,
