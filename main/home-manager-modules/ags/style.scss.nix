@@ -5,8 +5,9 @@
   ...
 }: let
   edge = outputs.palette.base0F;
-  # CRT tube corner radius, px
-  tubeRadius = 48;
+  # How far the CRT tube outline bows in from the screen edge at the corners,
+  # px. Above ~20 it starts covering the outer corners of the bar (screenGap 20)
+  tubeBulge = 22;
   # Windows out of view that way: the edge colour, paler (sass mixes it)
   beyond = "mix(${edge}, #ffffff, 55%)";
 
@@ -131,14 +132,23 @@
     window.Outline .indicator.side-top    { @include beyond-glow(0, 1); }
     window.Outline .indicator.side-bottom { @include beyond-glow(0, -1); }
 
-    // CRT tube (widget/Tube.tsx): the glass box is the screen with rounded
-    // corners. Its outer shadow fills the four corners outside the curve; the
-    // inset shadow darkens towards the edges; the gradient is a faint sheen
-    window.Tube .glass {
-      border-radius: ${toString tubeRadius}px;
-      box-shadow: 0 0 0 ${toString tubeRadius}px #000000,
-        inset 0 0 160px 24px rgba(0, 0, 0, 0.4);
-      background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 35%);
+    // CRT tube (widget/Tube.tsx). Corners as half-width (or half-height)
+    // ellipses turn each pair of edges into one long outward arc; the outer
+    // black shadow fills everything outside the arc. The inset shadows darken
+    // along the curved edges, and the radial gradients shade the glass like a
+    // dome: a soft highlight above centre, falling off towards the rim
+    window.Tube .bow-tb {
+      border-radius: 50% / ${toString tubeBulge}px;
+      box-shadow: 0 0 0 ${toString (tubeBulge * 2)}px #000000,
+        inset 0 0 36px rgba(0, 0, 0, 0.55);
+    }
+    window.Tube .bow-lr {
+      border-radius: ${toString tubeBulge}px / 50%;
+      box-shadow: 0 0 0 ${toString (tubeBulge * 2)}px #000000,
+        inset 0 0 36px rgba(0, 0, 0, 0.55);
+      background-image:
+        radial-gradient(ellipse at 50% 38%, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 55%),
+        radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38) 100%);
     }
 
     window.Bar {
