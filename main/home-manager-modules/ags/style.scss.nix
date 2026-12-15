@@ -5,6 +5,8 @@
   ...
 }: let
   edge = outputs.palette.base0F;
+  # CRT tube corner radius, px
+  tubeRadius = 48;
   # Windows out of view that way: the edge colour, paler (sass mixes it)
   beyond = "mix(${edge}, #ffffff, 55%)";
 
@@ -128,6 +130,16 @@
     window.Outline .indicator.side-right  { @include beyond-glow(-1, 0); }
     window.Outline .indicator.side-top    { @include beyond-glow(0, 1); }
     window.Outline .indicator.side-bottom { @include beyond-glow(0, -1); }
+
+    // CRT tube (widget/Tube.tsx): the glass box is the screen with rounded
+    // corners. Its outer shadow fills the four corners outside the curve; the
+    // inset shadow darkens towards the edges; the gradient is a faint sheen
+    window.Tube .glass {
+      border-radius: ${toString tubeRadius}px;
+      box-shadow: 0 0 0 ${toString tubeRadius}px #000000,
+        inset 0 0 160px 24px rgba(0, 0, 0, 0.4);
+      background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 35%);
+    }
 
     window.Bar {
       color: ${outputs.palette.base05};

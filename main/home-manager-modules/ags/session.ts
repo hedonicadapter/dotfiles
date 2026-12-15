@@ -5,6 +5,8 @@ import { readFile } from "ags/file";
 type Session = {
   animations?: Record<string, any>;
   screenGap?: number;
+  // CRT tube corners and edge darkening over the screen (widget/Tube.tsx)
+  crtTube?: boolean;
   // niri layout gaps between columns
   windowGap?: number;
   // Shell commands from compositor/default.nix `sounds`

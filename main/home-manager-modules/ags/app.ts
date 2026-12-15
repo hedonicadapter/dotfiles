@@ -5,6 +5,8 @@ import Gtk from "gi://Gtk?version=3.0";
 import Bar from "./widget/Bar";
 import Outline, { flashEdge } from "./widget/Outline";
 import Dash from "./widget/Dash";
+import Tube from "./widget/Tube";
+import { session } from "./session";
 import { readFileAsync } from "ags/file";
 import { execAsync } from "ags/process";
 import { setHAL, toggleHAL } from "./widget/components/Dash/HALComponent";
@@ -51,7 +53,13 @@ app.start({
         teardown.set(
           monitor,
           createRoot((dispose) => {
-            const windows = [Bar, Dash, Outline].map(
+            // Tube last so it sits over the other overlays
+            const windows = [
+              Bar,
+              Dash,
+              Outline,
+              ...(session.crtTube === false ? [] : [Tube]),
+            ].map(
               (create) => create(monitor, id) as Gtk.Window,
             );
             return () => {
