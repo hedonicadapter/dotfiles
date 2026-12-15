@@ -245,7 +245,7 @@ in {
     };
     ".config/ags/style.scss".text = import ../home-manager-modules/ags/style.scss.nix {inherit outputs session;};
     ".config/ags/session.json".text = builtins.toJSON {
-      inherit (session) animations screenGap;
+      inherit (session) animations screenGap windowGap;
       sounds = {inherit (session.sounds) keyboardModeOn keyboardModeOff;};
     };
     ".config/hypr" = {

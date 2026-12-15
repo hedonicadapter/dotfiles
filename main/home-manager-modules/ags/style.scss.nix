@@ -5,6 +5,8 @@
   ...
 }: let
   edge = outputs.palette.base0F;
+  # Windows out of view that way: the edge colour, paler (sass mixes it)
+  beyond = "mix(${edge}, #ffffff, 55%)";
 
   # CRT look: red/blue fringe either side plus a soft phosphor glow
   fringeRed = outputs.palette.base08;
@@ -108,6 +110,18 @@
     window.Outline.edge-right  { box-shadow: ${frameCrt}, inset -4px 0 0 0 ${edge}, inset -28px 0 28px -20px rgba(${edge}, 0.55); }
     window.Outline.edge-top    { box-shadow: ${frameCrt}, inset 0 4px 0 0 ${edge}, inset 0 28px 28px -20px rgba(${edge}, 0.55); }
     window.Outline.edge-bottom { box-shadow: ${frameCrt}, inset 0 -4px 0 0 ${edge}, inset 0 -28px 28px -20px rgba(${edge}, 0.55); }
+
+    // Windows beyond the view on a side: a thin line in a paler edge colour,
+    // one side at a time so any combination works. The edge flash fires on
+    // sides with nothing beyond, so the two rarely meet
+    window.Outline .indicators {
+      border: 2px solid transparent;
+      transition: border-color 200ms ease-out;
+    }
+    window.Outline .indicators.more-left   { border-left-color: ${beyond}; }
+    window.Outline .indicators.more-right  { border-right-color: ${beyond}; }
+    window.Outline .indicators.more-top    { border-top-color: ${beyond}; }
+    window.Outline .indicators.more-bottom { border-bottom-color: ${beyond}; }
 
     window.Bar {
       color: ${outputs.palette.base05};

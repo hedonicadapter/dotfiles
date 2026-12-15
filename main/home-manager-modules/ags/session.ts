@@ -5,6 +5,8 @@ import { readFile } from "ags/file";
 type Session = {
   animations?: Record<string, any>;
   screenGap?: number;
+  // niri layout gaps between columns
+  windowGap?: number;
   // Shell commands from compositor/default.nix `sounds`
   sounds?: Record<string, string>;
 };

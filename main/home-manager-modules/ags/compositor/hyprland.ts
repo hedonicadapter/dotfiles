@@ -4,12 +4,15 @@ import AstalHyprland from "gi://AstalHyprland";
 import {
   type Keybind,
   publishFillingOutputs,
+  publishOffscreen,
   publishWorkspaces,
+  type Sides,
   setFocusedOutput,
   setFocusedWindow,
   setKeyboardLayout,
   setMode,
   setScreencasting,
+  verticalSides,
   type Window,
   type Workspace,
 } from "./state";
@@ -52,6 +55,25 @@ function publish() {
 
   const output = hypr.focusedMonitor?.name;
   if (output) setFocusedOutput(output);
+
+  // Up/down only: workspaces with windows before/after the active one. The
+  // tiling layouts keep every window of a workspace on screen
+  const counts = new Map(
+    hypr.workspaces.map((ws) => [ws.id, ws.get_clients().length]),
+  );
+  const byOutput: Record<string, Sides> = {};
+  for (const monitor of hypr.monitors) {
+    byOutput[monitor.name] = {
+      left: false,
+      right: false,
+      ...verticalSides(
+        list
+          .filter((ws) => ws.output === monitor.name)
+          .map((ws) => ({...ws, windows: counts.get(ws.id) ?? 0})),
+      ),
+    };
+  }
+  publishOffscreen(byOutput);
 
   // Hyprland's maximize is a fullscreen mode, so hasFullscreen covers both
   publishFillingOutputs(

@@ -42,6 +42,34 @@ export const [fillingOutputs, setFillingOutputs] = createState<string[]>([]);
 // The compositor is streaming a screen or window to some app
 export const [screencasting, setScreencasting] = createState(false);
 
+// Per output: which sides have windows beyond what is on screen. Left/right:
+// niri columns scrolled out of view. Top/bottom: workspaces with windows
+// above/below the active one
+export type Sides = {left: boolean; right: boolean; top: boolean; bottom: boolean};
+export const [offscreen, setOffscreen] = createState<Record<string, Sides>>({});
+
+let lastOffscreen = "";
+export function publishOffscreen(byOutput: Record<string, Sides>) {
+  const key = JSON.stringify(
+    Object.keys(byOutput).sort().map((o) => [o, byOutput[o]]),
+  );
+  if (key === lastOffscreen) return;
+  lastOffscreen = key;
+  setOffscreen(byOutput);
+}
+
+// Workspaces with windows before/after the active one on its output, by idx
+export function verticalSides(
+  onOutput: {idx: number; is_active: boolean; windows: number}[],
+): Pick<Sides, "top" | "bottom"> {
+  const active = onOutput.find((ws) => ws.is_active);
+  if (!active) return {top: false, bottom: false};
+  return {
+    top: onOutput.some((ws) => ws.windows > 0 && ws.idx < active.idx),
+    bottom: onOutput.some((ws) => ws.windows > 0 && ws.idx > active.idx),
+  };
+}
+
 let lastFilling = "";
 export function publishFillingOutputs(outputs: string[]) {
   const key = [...outputs].sort().join(",");

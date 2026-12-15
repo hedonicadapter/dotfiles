@@ -5,7 +5,7 @@ import { timing } from "../animations";
 import Astal from "gi://Astal?version=3.0";
 import Gdk from "gi://Gdk?version=3.0";
 import { getMonitorPlugName } from "../util";
-import { focusedOutput } from "../compositor";
+import { focusedOutput, offscreen } from "../compositor";
 import { screenGap } from "../layout";
 
 const SIDES = ["left", "right", "top", "bottom"];
@@ -42,6 +42,22 @@ export default function Outline(gdkmonitor: Gdk.Monitor, index: number) {
     },
   );
 
+  // Sides with windows out of view, on the focused output only, like the edge
+  // flash
+  const indicatorClass = createComputed(
+    [focusedOutput, offscreen],
+    (output, byOutput) => {
+      const sides =
+        monitorName && output === monitorName ? byOutput[monitorName] : undefined;
+      return [
+        "indicators",
+        ...SIDES.filter((side) => sides?.[side as keyof typeof sides]).map(
+          (side) => `more-${side}`,
+        ),
+      ].join(" ");
+    },
+  );
+
   return (
     <window
       name={`outline-${index}`}
@@ -68,7 +84,9 @@ export default function Outline(gdkmonitor: Gdk.Monitor, index: number) {
         vexpand
         onHover={() => setHovered(true)}
         onHoverLost={() => setHovered(false)}
-      ></eventbox>
+      >
+        <box class={indicatorClass} hexpand vexpand />
+      </eventbox>
     </window>
   );
 }

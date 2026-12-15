@@ -6,11 +6,16 @@ import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import { readFile } from "ags/file";
 import { getMonitorPlugName } from "../util";
+import { session } from "../session";
+import { columnsFrom, horizontalSides, type ViewState } from "./niri-view";
 import {
   type Keybind,
   publishFillingOutputs,
+  publishOffscreen,
+  type Sides,
   publishWorkspaces as publishShared,
   setScreencasting,
+  verticalSides,
   setFocusedWindow,
   setKeyboardLayout,
   setMode,
@@ -28,7 +33,11 @@ type NiriWindow = {
   workspace_id: number | null;
   is_focused: boolean;
   is_urgent?: boolean;
-  layout?: {tile_size: [number, number]};
+  layout?: {
+    tile_size: [number, number];
+    // 1-based [column, tile]; absent for floating windows
+    pos_in_scrolling_layout?: [number, number] | null;
+  };
 };
 
 const RECONNECT_MS = 1000;
@@ -50,6 +59,76 @@ function outputWidths() {
     if (name) widths.set(name, monitor.get_geometry().width);
   }
   return widths;
+}
+
+// Same values as the niri config: gaps, and left/right struts
+const GAPS = session.windowGap ?? 16;
+const STRUT = session.screenGap ?? 20;
+
+// Mirrored view position per workspace id, see niri-view.ts
+const views = new Map<number, ViewState>();
+
+function publishOffscreenNow() {
+  const widths = outputWidths();
+  const byOutput: Record<string, Sides> = {};
+
+  for (const ws of workspaces) {
+    if (!ws.is_active || !ws.output) continue;
+
+    const tiles: {id: number; pos: [number, number]; width: number}[] = [];
+    for (const win of windows.values()) {
+      const pos = win.layout?.pos_in_scrolling_layout;
+      if (win.workspace_id === ws.id && pos && win.layout)
+        tiles.push({id: win.id, pos, width: win.layout.tile_size[0]});
+    }
+    const {columns, columnOf} = columnsFrom(tiles, GAPS);
+    const viewWidth = (widths.get(ws.output) ?? 0) - 2 * STRUT;
+
+    const horizontal = horizontalSides(
+      columns,
+      columnOf,
+      ws.active_window_id,
+      views.get(ws.id),
+      viewWidth,
+      GAPS,
+    );
+    if (horizontal.state) views.set(ws.id, horizontal.state);
+
+    const counts = new Map<number, number>();
+    for (const win of windows.values())
+      if (win.workspace_id !== null)
+        counts.set(win.workspace_id, (counts.get(win.workspace_id) ?? 0) + 1);
+
+    byOutput[ws.output] = {
+      left: horizontal.left,
+      right: horizontal.right,
+      ...verticalSides(
+        workspaces
+          .filter((other) => other.output === ws.output)
+          .map((other) => ({...other, windows: counts.get(other.id) ?? 0})),
+      ),
+    };
+  }
+
+  // Forget workspaces that are gone
+  for (const id of views.keys())
+    if (!workspaces.some((ws) => ws.id === id)) views.delete(id);
+
+  publishOffscreen(byOutput);
+}
+
+// Events come in bursts (a new window: opened, layouts, active window); work
+// out the view once the burst is in, so the previous active column is still
+// the one from before it
+let offscreenQueued = false;
+function publishOffscreenSoon() {
+  if (offscreenQueued) return;
+  offscreenQueued = true;
+  GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+    offscreenQueued = false;
+    publishOffscreenNow();
+    return GLib.SOURCE_REMOVE;
+  });
 }
 
 // niri reports no maximized/fullscreen flag; a tile as wide as the output
@@ -77,6 +156,7 @@ function publishWorkspaces(list: NiriWorkspace[]) {
   workspaces = list;
   publishShared(list);
   publishFilling();
+  publishOffscreenSoon();
 }
 
 function publishFocusedWindow() {
@@ -137,6 +217,7 @@ function handleEvent(event: Record<string, any>) {
       }
       publishFocusedWindow();
       publishFilling();
+      publishOffscreenSoon();
       break;
     }
 
@@ -147,6 +228,7 @@ function handleEvent(event: Record<string, any>) {
       if (win.is_focused) focusedWindowId = win.id;
       if (focusedWindowId === win.id) publishFocusedWindow();
       publishFilling();
+      publishOffscreenSoon();
       break;
     }
 
@@ -157,6 +239,7 @@ function handleEvent(event: Record<string, any>) {
         publishFocusedWindow();
       }
       publishFilling();
+      publishOffscreenSoon();
       break;
 
     case "WindowLayoutsChanged":
@@ -168,6 +251,7 @@ function handleEvent(event: Record<string, any>) {
         if (win) windows.set(id, {...win, layout});
       }
       publishFilling();
+      publishOffscreenSoon();
       break;
 
     case "CastsChanged":
@@ -189,6 +273,7 @@ function handleEvent(event: Record<string, any>) {
     case "WindowFocusChanged":
       focusedWindowId = data.id ?? null;
       publishFocusedWindow();
+      publishOffscreenSoon();
       break;
 
     case "WindowUrgencyChanged": {
