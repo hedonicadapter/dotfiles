@@ -3,7 +3,8 @@ import { createRoot } from "ags";
 import Gdk from "gi://Gdk?version=3.0";
 import Gtk from "gi://Gtk?version=3.0";
 import Bar from "./widget/Bar";
-import Outline, { flashEdge } from "./widget/Outline";
+import Outline from "./widget/Outline";
+import { flashEdge } from "./widget/frameState";
 import Dash from "./widget/Dash";
 import Tube from "./widget/Tube";
 import { session } from "./session";
@@ -53,12 +54,11 @@ app.start({
         teardown.set(
           monitor,
           createRoot((dispose) => {
-            // Tube last so it sits over the other overlays
+            // The CRT tube draws its own curved frame, in place of Outline
             const windows = [
               Bar,
               Dash,
-              Outline,
-              ...(session.crtTube === false ? [] : [Tube]),
+              session.crtTube === false ? Outline : Tube,
             ].map(
               (create) => create(monitor, id) as Gtk.Window,
             );
