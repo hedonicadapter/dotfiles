@@ -90,6 +90,7 @@ in {
   services.anti-sleep-neglector-wallpaper = {
     enable = true;
     wallpapersDir = "${config.home.homeDirectory}/Pictures/wallpapers";
+    ascii.enable = true;
   };
 
   # programs.matugen.enable = true;

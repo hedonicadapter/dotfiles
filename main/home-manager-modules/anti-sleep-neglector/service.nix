@@ -285,6 +285,68 @@ in {
           Seconds between wallpaper changes within the current circadian period.
         '';
       };
+      ascii = {
+        enable = mkEnableOption ''
+          drawing every wallpaper (images, GIFs and videos) as ASCII art, through
+          an mpv shader. Cells are averaged in screen pixels, so the grid stays
+          the same size whatever the file's resolution
+        '';
+        colored = mkOption {
+          type = types.bool;
+          default = true;
+          description = ''
+            Draw each character in its cell's colour. Off, every character is
+            `foreground`.
+          '';
+        };
+        foreground = mkOption {
+          type = types.str;
+          default = outputs.palette.base00;
+          defaultText = literalExpression "outputs.palette.base00";
+          description = "Character colour (#rrggbb) when `colored` is off.";
+        };
+        background = mkOption {
+          type = types.str;
+          default = "#000000";
+          description = ''
+            Colour (#rrggbb) behind the characters, and of the bars around a
+            wallpaper whose shape doesn't fit the screen. Characters show up best
+            on a dark one.
+          '';
+        };
+        font = {
+          package = mkOption {
+            type = types.package;
+            default = (config.stylix.fonts.monospace or {package = pkgs.dejavu_fonts;}).package;
+            defaultText = literalExpression "config.stylix.fonts.monospace.package";
+            description = "Package holding the font the characters are drawn in.";
+          };
+          name = mkOption {
+            type = types.str;
+            default = (config.stylix.fonts.monospace or {name = "DejaVu Sans Mono";}).name;
+            defaultText = literalExpression "config.stylix.fonts.monospace.name";
+            description = "Family name of that font, as fontconfig lists it.";
+          };
+        };
+        fontSize = mkOption {
+          type = types.ints.positive;
+          default = 32;
+          description = ''
+            Font size in screen pixels; it sets the cell size. Pixel fonts stay
+            sharp only at their native size or a multiple of it: 32 for
+            "Mx437 DOS/V re. JPN30", which gives 12x30 px cells.
+          '';
+        };
+        characters = mkOption {
+          type = types.str;
+          default = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+          description = ''
+            Characters to draw with, in any order. They are sorted by how much
+            of the cell they ink in the chosen font, and 32 steps from blank to
+            densest are kept. A space is always added.
+          '';
+        };
+      };
     };
   };
 
@@ -786,6 +848,32 @@ in {
           Restart = "always";
           RestartSec = "30s";
           ExecStart = let
+            ascii = config.services.anti-sleep-neglector-wallpaper.ascii;
+
+            asciiShader =
+              pkgs.runCommand "ascii-wallpaper.glsl" {
+                nativeBuildInputs = [(pkgs.python3.withPackages (ps: [ps.pillow]))];
+              } ''
+                python3 ${./ascii-shader.py} \
+                  --template ${./ascii.glsl} \
+                  --font-dir ${ascii.font.package} \
+                  --font-name ${escapeShellArg ascii.font.name} \
+                  --size ${toString ascii.fontSize} \
+                  --chars ${escapeShellArg ascii.characters} \
+                  --foreground ${escapeShellArg ascii.foreground} \
+                  --background ${escapeShellArg ascii.background} \
+                  ${optionalString ascii.colored "--colored"} \
+                  --out $out
+              '';
+
+            # Bars around a wallpaper that doesn't fit the screen
+            barColour =
+              if ascii.enable
+              then ascii.background
+              else outputs.palette.base00;
+
+            asciiMpvOption = optionalString ascii.enable "glsl-shaders=${asciiShader}";
+
             displayUtils = pkgs.writeShellScript "display-utils" ''
               get_main_monitor_resolution() {
                 local resolution
@@ -1063,9 +1151,9 @@ in {
 
                     # mpv shows images, GIFs and videos alike; swww sheared images on
                     # scaled outputs (4K at 1.5). -o lines become an mpv config file, so
-                    # no leading dashes; '#' must be quoted there. Bars in base00;
+                    # no leading dashes; '#' must be quoted there. Bars in barColour;
                     # stills stay up instead of ending
-                    nohup mpvpaper -o "no-audio loop-file=inf image-display-duration=inf hwdec=auto $scaling background-color=\"#${removeHash outputs.palette.base00}\"" \
+                    nohup mpvpaper -o "no-audio loop-file=inf image-display-duration=inf hwdec=auto $scaling background-color=\"#${removeHash barColour}\" ${asciiMpvOption}" \
                       ALL "$selected_wallpaper" </dev/null >>/tmp/anti-sleep-neglector-wallpaper.log 2>&1 &
                   fi
                 fi
