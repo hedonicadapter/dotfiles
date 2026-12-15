@@ -68,7 +68,8 @@ export default function AudioSettingsComponent() {
     <box
       class="audio-settings"
       visible={toggleAudioSettings}
-      halign={START}
+      // Right edge in line with IN:/OUT: above
+      halign={END}
       vexpand
       vertical
     >

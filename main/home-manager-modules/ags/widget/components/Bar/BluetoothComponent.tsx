@@ -28,7 +28,9 @@ export default function () {
   );
 
   return (
-    <box class="bar-item bluetooth">
+    // END, as for audio: the device list below widens this column leftwards,
+    // so pin the icon to the edge that doesn't move
+    <box class="bar-item bluetooth" halign={Gtk.Align.END}>
       <box
         class={powered.as((b) => (b ? "main" : "main low"))}
         halign={Gtk.Align.START}

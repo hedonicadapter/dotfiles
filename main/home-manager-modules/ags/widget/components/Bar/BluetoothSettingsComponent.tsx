@@ -147,7 +147,7 @@ export default function () {
     <box
       class="bluetooth-settings"
       visible={toggleBluetoothSettings}
-      halign={START}
+      halign={END}
       vexpand
       vertical
     >

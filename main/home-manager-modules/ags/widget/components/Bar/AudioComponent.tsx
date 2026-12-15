@@ -4,7 +4,7 @@ import Wp, { type Device, type Endpoint } from "gi://AstalWp";
 import { execAsync } from "ags/process";
 import { timeout } from "ags/time";
 
-const { START, CENTER } = Gtk.Align;
+const { START, CENTER, END } = Gtk.Align;
 
 const wp = Wp.get_default();
 const audio = wp?.audio ?? null;
@@ -125,10 +125,13 @@ export default function AudioComponent() {
   if (!audio) return <box />;
 
   return (
+    // END: the settings panel below widens this column, and the bar's right
+    // group grows leftwards, so only the right edge stays put. Pinned there,
+    // IN:/OUT: stay under the cursor when the panel opens
     <box
       class="audio"
       valign={CENTER}
-      halign={START}
+      halign={END}
       onDestroy={() => {
         if (deviceAddedConnection !== null) wp!.disconnect(deviceAddedConnection);
         if (deviceRemovedConnection !== null)
