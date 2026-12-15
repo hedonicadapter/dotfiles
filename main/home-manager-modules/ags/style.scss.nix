@@ -111,17 +111,23 @@
     window.Outline.edge-top    { box-shadow: ${frameCrt}, inset 0 4px 0 0 ${edge}, inset 0 28px 28px -20px rgba(${edge}, 0.55); }
     window.Outline.edge-bottom { box-shadow: ${frameCrt}, inset 0 -4px 0 0 ${edge}, inset 0 -28px 28px -20px rgba(${edge}, 0.55); }
 
-    // Windows beyond the view on a side: a thin line in a paler edge colour,
-    // one side at a time so any combination works. The edge flash fires on
-    // sides with nothing beyond, so the two rarely meet
-    window.Outline .indicators {
-      border: 2px solid transparent;
-      transition: border-color 200ms ease-out;
+    // Windows beyond the view on a side: the edge flash glow, toned down
+    // (half the line, a shorter and fainter fade) in a paler edge colour. One
+    // box per side. Off is the same shadows fully transparent, so they fade.
+    // The edge flash fires on sides with nothing beyond, so the two rarely meet
+    @mixin beyond-glow($x, $y) {
+      box-shadow: inset (2px * $x) (2px * $y) 0 0 rgba(${beyond}, 0),
+        inset (18px * $x) (18px * $y) 18px -14px rgba(${beyond}, 0);
+      transition: box-shadow 200ms ease-out;
+      &.more {
+        box-shadow: inset (2px * $x) (2px * $y) 0 0 ${beyond},
+          inset (18px * $x) (18px * $y) 18px -14px rgba(${beyond}, 0.3);
+      }
     }
-    window.Outline .indicators.more-left   { border-left-color: ${beyond}; }
-    window.Outline .indicators.more-right  { border-right-color: ${beyond}; }
-    window.Outline .indicators.more-top    { border-top-color: ${beyond}; }
-    window.Outline .indicators.more-bottom { border-bottom-color: ${beyond}; }
+    window.Outline .indicator.side-left   { @include beyond-glow(1, 0); }
+    window.Outline .indicator.side-right  { @include beyond-glow(-1, 0); }
+    window.Outline .indicator.side-top    { @include beyond-glow(0, 1); }
+    window.Outline .indicator.side-bottom { @include beyond-glow(0, -1); }
 
     window.Bar {
       color: ${outputs.palette.base05};

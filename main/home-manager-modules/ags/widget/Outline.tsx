@@ -5,7 +5,7 @@ import { timing } from "../animations";
 import Astal from "gi://Astal?version=3.0";
 import Gdk from "gi://Gdk?version=3.0";
 import { getMonitorPlugName } from "../util";
-import { focusedOutput, offscreen } from "../compositor";
+import { focusedOutput, offscreen, type Sides } from "../compositor";
 import { screenGap } from "../layout";
 
 const SIDES = ["left", "right", "top", "bottom"];
@@ -43,20 +43,14 @@ export default function Outline(gdkmonitor: Gdk.Monitor, index: number) {
   );
 
   // Sides with windows out of view, on the focused output only, like the edge
-  // flash
-  const indicatorClass = createComputed(
-    [focusedOutput, offscreen],
-    (output, byOutput) => {
-      const sides =
-        monitorName && output === monitorName ? byOutput[monitorName] : undefined;
-      return [
-        "indicators",
-        ...SIDES.filter((side) => sides?.[side as keyof typeof sides]).map(
-          (side) => `more-${side}`,
-        ),
-      ].join(" ");
-    },
-  );
+  // flash. One box per side, nested: a GTK3 widget has one shadow list, so
+  // each side glows on its own box and any combination shows
+  const indicatorClass = (side: keyof Sides) =>
+    createComputed([focusedOutput, offscreen], (output, byOutput) =>
+      monitorName && output === monitorName && byOutput[monitorName]?.[side]
+        ? `indicator side-${side} more`
+        : `indicator side-${side}`,
+    );
 
   return (
     <window
@@ -85,7 +79,13 @@ export default function Outline(gdkmonitor: Gdk.Monitor, index: number) {
         onHover={() => setHovered(true)}
         onHoverLost={() => setHovered(false)}
       >
-        <box class={indicatorClass} hexpand vexpand />
+        <box class={indicatorClass("left")} hexpand vexpand>
+          <box class={indicatorClass("right")} hexpand vexpand>
+            <box class={indicatorClass("top")} hexpand vexpand>
+              <box class={indicatorClass("bottom")} hexpand vexpand />
+            </box>
+          </box>
+        </box>
       </eventbox>
     </window>
   );
