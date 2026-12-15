@@ -129,63 +129,6 @@
     window.Outline .indicator.side-top    { @include beyond-glow(0, 1); }
     window.Outline .indicator.side-bottom { @include beyond-glow(0, -1); }
 
-    // The same out-of-view glows and edge flash on the CRT tube frame, one
-    // box per side, curved with it
-    window.Tube .side-left   { @include beyond-glow(1, 0); }
-    window.Tube .side-right  { @include beyond-glow(-1, 0); }
-    window.Tube .side-top    { @include beyond-glow(0, 1); }
-    window.Tube .side-bottom { @include beyond-glow(0, -1); }
-    window.Tube .side {
-      transition: ${edgeFade};
-    }
-    window.Tube.edge-left .side-left,
-    window.Tube.edge-right .side-right,
-    window.Tube.edge-top .side-top,
-    window.Tube.edge-bottom .side-bottom {
-      transition-duration: 0;
-    }
-    window.Tube.edge-left .side-left     { box-shadow: inset 4px 0 0 0 ${edge}, inset 28px 0 28px -20px rgba(${edge}, 0.55); }
-    window.Tube.edge-right .side-right   { box-shadow: inset -4px 0 0 0 ${edge}, inset -28px 0 28px -20px rgba(${edge}, 0.55); }
-    window.Tube.edge-top .side-top       { box-shadow: inset 0 4px 0 0 ${edge}, inset 0 28px 28px -20px rgba(${edge}, 0.55); }
-    window.Tube.edge-bottom .side-bottom { box-shadow: inset 0 -4px 0 0 ${edge}, inset 0 -28px 28px -20px rgba(${edge}, 0.55); }
-
-    // CRT tube frame (widget/Tube.tsx, in place of window.Outline when
-    // crtTube is on). The frame boxes black out everything outside their
-    // curve and draw the frame line, colour fringe and phosphor glow along
-    // it; the curve depth is set per box from Tube.tsx
-    window.Tube .frame-tb {
-      box-shadow: 0 0 0 80px #000000,
-        inset 0 0 0 1px ${outputs.palette.base03},
-        inset 0 0 10px rgba(${phosphor}, 0.15);
-    }
-    window.Tube .frame-lr {
-      box-shadow: 0 0 0 80px #000000,
-        inset 0 0 0 1px ${outputs.palette.base03},
-        inset 1px 0 0 0 rgba(${fringeRed}, 0.35),
-        inset -1px 0 0 0 rgba(${fringeBlue}, 0.35),
-        inset 0 0 10px rgba(${phosphor}, 0.15);
-    }
-    window.Tube.active-monitor .frame-tb {
-      box-shadow: 0 0 0 80px #000000,
-        inset 0 0 0 1px ${outputs.palette.base04},
-        inset 0 0 10px rgba(${phosphor}, 0.15);
-    }
-    window.Tube.active-monitor .frame-lr {
-      box-shadow: 0 0 0 80px #000000,
-        inset 0 0 0 1px ${outputs.palette.base04},
-        inset 1px 0 0 0 rgba(${fringeRed}, 0.35),
-        inset -1px 0 0 0 rgba(${fringeBlue}, 0.35),
-        inset 0 0 10px rgba(${phosphor}, 0.15);
-    }
-    // Innermost: hides the side boxes past the corners, and shades the glass
-    // like a dome, a soft highlight above centre and slight falloff to the rim
-    window.Tube .cover {
-      box-shadow: 0 0 0 80px #000000;
-      background-image:
-        radial-gradient(ellipse at 50% 38%, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 55%),
-        radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.22) 100%);
-    }
-
     window.Bar {
       color: ${outputs.palette.base05};
       font-size: 20px;

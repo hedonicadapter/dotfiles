@@ -3,11 +3,8 @@ import { createRoot } from "ags";
 import Gdk from "gi://Gdk?version=3.0";
 import Gtk from "gi://Gtk?version=3.0";
 import Bar from "./widget/Bar";
-import Outline from "./widget/Outline";
-import { flashEdge } from "./widget/frameState";
+import Outline, { flashEdge } from "./widget/Outline";
 import Dash from "./widget/Dash";
-import Tube from "./widget/Tube";
-import { session } from "./session";
 import { readFileAsync } from "ags/file";
 import { execAsync } from "ags/process";
 import { setHAL, toggleHAL } from "./widget/components/Dash/HALComponent";
@@ -54,12 +51,7 @@ app.start({
         teardown.set(
           monitor,
           createRoot((dispose) => {
-            // The CRT tube draws its own curved frame, in place of Outline
-            const windows = [
-              Bar,
-              Dash,
-              session.crtTube === false ? Outline : Tube,
-            ].map(
+            const windows = [Bar, Dash, Outline].map(
               (create) => create(monitor, id) as Gtk.Window,
             );
             return () => {

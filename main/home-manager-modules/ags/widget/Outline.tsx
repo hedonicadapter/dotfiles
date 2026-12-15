@@ -1,12 +1,26 @@
 import { createComputed, createState } from "ags";
 import app from "ags/gtk3/app";
+import { timeout } from "ags/time";
+import { timing } from "../animations";
 import Astal from "gi://Astal?version=3.0";
 import Gdk from "gi://Gdk?version=3.0";
 import { getMonitorPlugName } from "../util";
 import { focusedOutput, offscreen, type Sides } from "../compositor";
 import { screenGap } from "../layout";
 
-import { edge } from "./frameState";
+const SIDES = ["left", "right", "top", "bottom"];
+const EDGE_HOLD_MS = timing("edgeFlash")?.holdMs ?? 160;
+
+// Edge pushed against with directional focus; shown on the focused output only
+const [edge, setEdge] = createState<string | null>(null);
+let clearEdge: ReturnType<typeof timeout> | null = null;
+
+export function flashEdge(side: string) {
+  if (!SIDES.includes(side)) return;
+  clearEdge?.cancel();
+  setEdge(side);
+  clearEdge = timeout(EDGE_HOLD_MS, () => setEdge(null));
+}
 
 export default function Outline(gdkmonitor: Gdk.Monitor, index: number) {
   const [hovered, setHovered] = createState(false);
