@@ -7,6 +7,10 @@
 }: let
   mkMenu = import ./mkMenu.nix {inherit pkgs lib outputs;};
 
+  # Opens the app's window on the workspace focused when it was picked, even
+  # if focus moves on while it starts (pkgs/wm)
+  launch = cmd: "${lib.getExe pkgs.wm} launch ${lib.escapeShellArg cmd}";
+
   canSuspend = (osConfig.systemd.sleep.settings.Sleep.AllowSuspend or "yes") != "no";
 
   terminal = "kitty";
@@ -14,7 +18,7 @@
   mail = "xdg-open https://mail.google.com";
   browser = "zen-beta";
   fileManager = "nautilus";
-  appQuery = ''setsid -f sh -c "$(tofi-run)"'';
+  appQuery = ''${lib.getExe pkgs.wm} launch "$(tofi-run)"'';
   homeManagerQuery = "home-manager-options.extranix.com";
   clipboardHistoryQuery = "cliphist list | tofi | cliphist decode | wl-copy";
 
@@ -174,32 +178,32 @@
       {
         key = "t";
         desc = "TERMINAL";
-        cmd = "${terminal}";
+        cmd = launch terminal;
       }
       {
         key = "m";
         desc = "MUSIC";
-        cmd = "${music}";
+        cmd = launch music;
       }
       {
         key = "e";
         desc = "MAIL";
-        cmd = "${mail}";
+        cmd = launch mail;
       }
       {
         key = "d";
         desc = "DISCORD";
-        cmd = "vesktop";
+        cmd = launch "vesktop";
       }
       {
         key = "s";
         desc = "M0XYY";
-        cmd = "${terminal} 'streamlink twitch.tv/m0xyy 720p60 --player mpv --twitch-low-latency & TERM=xterm-kitty twt'";
+        cmd = launch "${terminal} 'streamlink twitch.tv/m0xyy 720p60 --player mpv --twitch-low-latency & TERM=xterm-kitty twt'";
       }
       {
         key = "y";
         desc = "YOUTUBE";
-        cmd = "${terminal} pipe-viewer";
+        cmd = launch "${terminal} pipe-viewer";
       }
     ];
   };
@@ -210,22 +214,22 @@
       {
         key = "b";
         desc = "DEFAULT";
-        cmd = "${browser}";
+        cmd = launch browser;
       }
       {
         key = "f";
         desc = "FIREFOX";
-        cmd = "firefox-beta";
+        cmd = launch "firefox-beta";
       }
       {
         key = "z";
         desc = "ZEN BROWSER";
-        cmd = "zen-beta";
+        cmd = launch "zen-beta";
       }
       {
         key = "e";
         desc = "EDGE";
-        cmd = "microsoft-edge";
+        cmd = launch "microsoft-edge";
       }
     ];
   };
@@ -236,12 +240,12 @@
       {
         key = "t";
         desc = "TEMP";
-        cmd = "${fileManager} ~/Documents/temp";
+        cmd = launch "${fileManager} ~/Documents/temp";
       }
       {
         key = "d";
         desc = "DOWNLOADS";
-        cmd = "${fileManager} ~/Downloads";
+        cmd = launch "${fileManager} ~/Downloads";
       }
     ];
   };
@@ -283,7 +287,7 @@
       {
         key = "r";
         desc = "SPEED READER";
-        cmd = "${terminal} speed-read";
+        cmd = launch "${terminal} speed-read";
       }
       {
         key = "e";

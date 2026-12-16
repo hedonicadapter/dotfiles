@@ -1,5 +1,6 @@
 # Spawn binds for niri and Hyprland; layout binds stay per compositor.
-# Mod is Super. locked: also fires on the lock screen.
+# Mod is Super. locked: also fires on the lock screen. app: an app whose
+# window should open on the workspace focused at the key press (wm launch).
 [
   {
     key = "R";
@@ -40,6 +41,7 @@
     key = "T";
     desc = "Open a Terminal: kitty";
     cmd = "kitty";
+    app = true;
   }
 
   {

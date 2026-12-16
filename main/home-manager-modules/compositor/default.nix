@@ -89,6 +89,9 @@
       mods = ["Mod"];
       locked = false;
     }
-    // bind)
+    // removeAttrs bind ["app"]
+    // lib.optionalAttrs (bind.app or false) {
+      cmd = "${lib.getExe pkgs.wm} launch ${lib.escapeShellArg bind.cmd}";
+    })
   (import ./launcher-binds.nix);
 }

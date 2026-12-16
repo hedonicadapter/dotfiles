@@ -3,12 +3,13 @@
   lib,
   writeShellApplication,
   jq,
+  socat,
   niri,
   hyprland,
 }:
 writeShellApplication {
   name = "wm";
-  runtimeInputs = [jq niri hyprland];
+  runtimeInputs = [jq socat niri hyprland];
   text = builtins.readFile ./wm.sh;
   meta.platforms = lib.platforms.linux;
 }
