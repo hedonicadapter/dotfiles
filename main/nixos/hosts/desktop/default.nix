@@ -5,7 +5,7 @@
   pkgs,
   ...
 }: {
-  imports = [./hardware-configuration.nix];
+  imports = [./hardware-configuration.nix ./fl-studio.nix];
 
   home-manager.extraSpecialArgs.display = import ./display.nix;
 
