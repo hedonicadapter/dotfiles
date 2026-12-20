@@ -6,9 +6,11 @@ gamma from LIFX_BRIGHTNESS_FLOOR (bulbs at 0%) to 100% (bulbs at 100%).
 Only bulbs that are on count. If every bulb is off, all of them count: an off
 bulb still reports its last brightness and kelvin.
 
-Replies are UDP and get lost, so each bulb's last reply is kept for MISSES polls.
-Otherwise a bulb would drop out of the average for one poll and the display
-would jump between its colour and the other bulbs'.
+Bulbs in Wi-Fi power save miss broadcasts for 15 s and more, so once a bulb
+has answered it is also asked at its own address, which the access point
+delivers reliably. Replies still get lost, so each bulb's last reply is kept
+for FORGET_AFTER seconds; otherwise a bulb would drop out of the average and
+the display would jump between its colour and the other bulbs'.
 
 While the bulbs answer, a marker in $XDG_RUNTIME_DIR tells the
 anti-sleep-neglector monitor to leave sunsetr alone. When they stop answering
@@ -51,9 +53,10 @@ CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 PRESET_FILE = CONFIG_HOME / "sunsetr/presets" / PRESET / "sunsetr.toml"
 MARKER = Path(os.environ["XDG_RUNTIME_DIR"]) / "anti-sleep-neglector-lifx"
 
-# Polls without an answer before a bulb is forgotten; with none left, the
-# monitor takes back over
-MISSES = 3
+# Seconds without an answer before a bulb is forgotten; with none left, the
+# monitor takes back over. 15 s was too short: a bulb kept dropping out.
+FORGET_AFTER = 120
+MISSES = max(3, round(FORGET_AFTER / INTERVAL))
 # How long to collect replies to one query
 REPLY_WINDOW = 1.0
 
@@ -76,21 +79,28 @@ def packet(msg_type):
     return frame + address + struct.pack("<QHH", 0, msg_type, 0)
 
 
-def query(sock):
-    """Return {mac: {"location", "group", "state": (brightness, kelvin), "on"}}.
+def query(sock, bulb_ips):
+    """Return {mac: {"location", "group", "state": (brightness, kelvin), "on", "ip"}}.
 
-    Brightness is 16-bit. A bulb may lack keys whose reply got lost.
+    Asks ADDRESSES and each bulb_ips address. Brightness is 16-bit. A bulb may
+    lack keys whose reply got lost.
     """
     for msg_type in (GET_LOCATION, GET_GROUP, LIGHT_GET):
         for address in ADDRESSES:
             sock.sendto(packet(msg_type), (address, BULB_PORT))
+        for address in bulb_ips:
+            try:
+                sock.sendto(packet(msg_type), (address, BULB_PORT))
+            except OSError:
+                # Bulb gone or moved; the broadcast still finds it
+                pass
 
     bulbs = {}
     deadline = time.monotonic() + REPLY_WINDOW
     while (left := deadline - time.monotonic()) > 0:
         if not select.select([sock], [], [], left)[0]:
             break
-        data = sock.recv(1024)
+        data, (ip, _) = sock.recvfrom(1024)
         if len(data) < HEADER or struct.unpack_from("<I", data, 4)[0] != SOURCE:
             continue
         mac = data[8:14]
@@ -98,13 +108,13 @@ def query(sock):
         if msg_type in LABELS and len(data) >= HEADER + 48:
             # Payload: uuid[16], label[32], updated_at
             label = data[HEADER + 16:HEADER + 48].split(b"\0", 1)[0]
-            bulb = bulbs.setdefault(mac, {})
+            bulb = bulbs.setdefault(mac, {"ip": ip})
             bulb[LABELS[msg_type]] = label.decode(errors="replace").strip()
         elif msg_type == LIGHT_STATE and len(data) >= HEADER + 12:
             # Payload: hue, saturation, brightness, kelvin, reserved, power, ...
             _, _, brightness, kelvin, _, power = struct.unpack_from(
                 "<4HhH", data, HEADER)
-            bulb = bulbs.setdefault(mac, {})
+            bulb = bulbs.setdefault(mac, {"ip": ip})
             bulb["state"] = (brightness, kelvin)
             bulb["on"] = power > 0
     return bulbs
@@ -204,7 +214,8 @@ def main():
         while True:
             poll += 1
             try:
-                remember(known, query(sock), poll)
+                ips = sorted({b["ip"] for b in known.values() if "ip" in b})
+                remember(known, query(sock, ips), poll)
                 error = None
             except OSError as e:
                 # No network yet, interface down
