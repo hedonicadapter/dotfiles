@@ -71,7 +71,7 @@
         guard)
           # Controller registers shortly after bluetooth.service starts
           for _ in $(seq 20); do
-            bluetoothctl list | grep -q '^Controller' && break
+            [[ $(bluetoothctl list) == *Controller* ]] && break
             sleep 0.5
           done
           block_all
@@ -94,7 +94,10 @@
               *"'Connected': <true>"*) state=connected ;;
               *) continue ;;
             esac
-            macs | grep -qx "$mac" || continue
+            # Not `macs | grep -q`: under pipefail, grep quitting early can
+            # fail the pipeline and skip a match
+            [[ $'\n'"$(macs)"$'\n' == *$'\n'"$mac"$'\n'* ]] || continue
+            echo "$mac $state"
 
             case $state in
               unblocked) unblocked[$mac]=1 ;;
