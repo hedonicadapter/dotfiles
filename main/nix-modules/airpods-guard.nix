@@ -1,7 +1,8 @@
 # Keep AirPods blocked in BlueZ so they don't auto-connect and take audio
 # from the phone. Untrusting isn't enough: a paired device can still connect
 # in; a blocked one can't. `airpods connect` (audio menu) unblocks and
-# connects; the guard blocks them again as soon as they disconnect.
+# connects; the guard blocks them again as soon as they disconnect, and cuts
+# off any connection that didn't come from `airpods connect`.
 {
   config,
   lib,
@@ -138,6 +139,19 @@ in {
 
   config = lib.mkIf cfg.enable {
     environment.systemPackages = [airpods];
+
+    # Blueman's AutoConnect plugin connects every device on its list every
+    # 60 s, from the desktop's side, which the block doesn't stop. Locked so
+    # a plugin-list already in the user's own dconf can't turn it back on.
+    programs.dconf = {
+      enable = true;
+      profiles.user.databases = [
+        {
+          settings."org/blueman/general".plugin-list = ["!AutoConnect"];
+          locks = ["/org/blueman/general/plugin-list"];
+        }
+      ];
+    };
 
     systemd.services.airpods-guard = {
       description = "Keep AirPods blocked except when connected on purpose";
