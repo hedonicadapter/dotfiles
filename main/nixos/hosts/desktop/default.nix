@@ -39,9 +39,9 @@
     config.home-manager.users.hedonicadapter.services.anti-sleep-neglector-lifx.port
   ];
 
-  # AirPods stay blocked so they don't take audio from the phone;
-  # Super+S → A → A (audio menu) unblocks and connects them
-  services.airpods-guard.enable = true;
+  # AirPods: Blueman no longer auto-connects them (they took audio from the
+  # phone); Super+S → A → A (audio menu) connects them
+  services.airpods.address = "F8:CB:15:ED:A0:0C";
 
   # Suspend + Wake-on-LAN instead of running 24/7; shared config keeps sleep off for the laptop
   systemd.sleep.settings.Sleep.AllowSuspend = lib.mkForce "yes";

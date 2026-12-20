@@ -11,7 +11,7 @@
   # if focus moves on while it starts (pkgs/wm)
   launch = cmd: "${lib.getExe pkgs.wm} launch ${lib.escapeShellArg cmd}";
 
-  airpods = osConfig.services.airpods-guard;
+  airpods = osConfig.services.airpods;
 
   canSuspend = (osConfig.systemd.sleep.settings.Sleep.AllowSuspend or "yes") != "no";
 
@@ -151,11 +151,11 @@
         cmd = "easyeffects";
       }
     ]
-    # Unblock and connect; nix-modules/airpods-guard.nix blocks them again on disconnect
-    ++ lib.optional airpods.enable {
+    # nix-modules/airpods.nix; Blueman no longer auto-connects them
+    ++ lib.optional (airpods.address != null) {
       key = "a";
       desc = "CONNECT AIRPODS";
-      cmd = "${lib.getExe airpods.package} connect";
+      cmd = lib.getExe airpods.connect;
     };
   };
 

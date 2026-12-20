@@ -21,7 +21,7 @@ in {
     (import ../nix-modules/nixpkgs.nix {inherit inputs outputs;})
     ../nix-modules/samba.nix
     ../nix-modules/xremap.nix
-    ../nix-modules/airpods-guard.nix
+    ../nix-modules/airpods.nix
     ./maintenance.nix
   ];
 
