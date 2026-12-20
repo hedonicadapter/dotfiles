@@ -39,6 +39,10 @@
     config.home-manager.users.hedonicadapter.services.anti-sleep-neglector-lifx.port
   ];
 
+  # AirPods stay blocked so they don't take audio from the phone;
+  # Super+S → A → A (audio menu) unblocks and connects them
+  services.airpods-guard.enable = true;
+
   # Suspend + Wake-on-LAN instead of running 24/7; shared config keeps sleep off for the laptop
   systemd.sleep.settings.Sleep.AllowSuspend = lib.mkForce "yes";
   # Magic-packet wake on every connection NetworkManager activates; flag values differ per type.

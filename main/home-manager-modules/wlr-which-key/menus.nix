@@ -11,6 +11,8 @@
   # if focus moves on while it starts (pkgs/wm)
   launch = cmd: "${lib.getExe pkgs.wm} launch ${lib.escapeShellArg cmd}";
 
+  airpods = osConfig.services.airpods-guard;
+
   canSuspend = (osConfig.systemd.sleep.settings.Sleep.AllowSuspend or "yes") != "no";
 
   terminal = "kitty";
@@ -148,7 +150,13 @@
         desc = "AUDIO SETTINGS";
         cmd = "easyeffects";
       }
-    ];
+    ]
+    # Unblock and connect; nix-modules/airpods-guard.nix blocks them again on disconnect
+    ++ lib.optional airpods.enable {
+      key = "a";
+      desc = "CONNECT AIRPODS";
+      cmd = "${lib.getExe airpods.package} connect";
+    };
   };
 
   displayMenu = mkMenu {
