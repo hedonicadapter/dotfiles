@@ -22,9 +22,21 @@
         bluetoothctl devices Paired | grep -iE "^Device ([0-9A-F]{2}:){5}[0-9A-F]{2} .*($pattern)" | cut -d' ' -f2 || true
       }
 
+      # Logs to the journal when run by the service
+      block() {
+        local out
+        if out=$(bluetoothctl block "$1" 2>&1); then
+          echo "blocked $1"
+        else
+          echo "failed to block $1: $out" >&2
+        fi
+      }
+
       block_all() {
-        local mac
-        for mac in $(macs); do bluetoothctl block "$mac" >/dev/null || true; done
+        local found mac
+        found=$(macs)
+        [[ -n $found ]] || echo "no paired device matches '$pattern'"
+        for mac in $found; do block "$mac"; done
       }
 
       notify() {
@@ -64,16 +76,34 @@
           done
           block_all
 
+          # Devices unblocked while the guard watched (by `airpods connect`);
+          # any other connection of a matching device is cut off
+          declare -A unblocked=()
+
           # Lines look like
           # /org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF: org.freedesktop.DBus.Properties.PropertiesChanged ('org.bluez.Device1', {'Connected': <false>}, @as [])
           gdbus monitor --system --dest org.bluez | while IFS= read -r line; do
+            [[ $line == *"'org.bluez.Device1'"* ]] || continue
+            path=''${line%%:*}
+            dev=''${path##*/dev_}
+            mac=''${dev//_/:}
             case $line in
-              *"'org.bluez.Device1'"*"'Connected': <false>"*)
-                path=''${line%%:*}
-                dev=''${path##*/dev_}
-                mac=''${dev//_/:}
-                if macs | grep -qx "$mac"; then
-                  bluetoothctl block "$mac" >/dev/null || true
+              *"'Blocked': <false>"*) state=unblocked ;;
+              *"'Blocked': <true>"*) state=blocked ;;
+              *"'Connected': <false>"*) state=disconnected ;;
+              *"'Connected': <true>"*) state=connected ;;
+              *) continue ;;
+            esac
+            macs | grep -qx "$mac" || continue
+
+            case $state in
+              unblocked) unblocked[$mac]=1 ;;
+              blocked) unset "unblocked[$mac]" ;;
+              disconnected) block "$mac" ;;
+              connected)
+                if [[ -z ''${unblocked[$mac]:-} ]]; then
+                  echo "$mac connected without airpods connect"
+                  block "$mac"
                 fi
                 ;;
             esac
@@ -110,7 +140,9 @@ in {
       description = "Keep AirPods blocked except when connected on purpose";
       after = ["bluetooth.service"];
       bindsTo = ["bluetooth.service"];
-      wantedBy = ["bluetooth.service"];
+      # multi-user.target too, so switching to a new generation starts it
+      # instead of waiting for bluetooth.service to start again
+      wantedBy = ["bluetooth.service" "multi-user.target"];
       serviceConfig = {
         ExecStart = "${lib.getExe airpods} guard";
         # gdbus exits if the system bus goes away
