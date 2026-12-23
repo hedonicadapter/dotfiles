@@ -6,6 +6,8 @@
     nixpkgs-unstable.follows = "nixpkgs";
     nixpkgs-stable-darwin.url = "github:nixos/nixpkgs/nixpkgs-26.05-darwin";
     nixpkgs-stable-nixos.url = "github:nixos/nixpkgs/nixos-26.05";
+    # hosts/dad only: updates itself unattended, so it needs a supported release
+    nixpkgs-dad.url = "github:nixos/nixpkgs/nixos-26.11";
     nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs-stable-darwin";
 
@@ -136,6 +138,16 @@
         common-pc-ssd
         ./nixos/hosts/desktop
       ]);
+      # Standalone: none of nixos/configuration.nix (Hyprland, stylix, home-manager)
+      dad = inputs.nixpkgs-dad.lib.nixosSystem {
+        specialArgs = {inherit inputs;};
+        modules = with inputs.nixos-hardware.nixosModules; [
+          common-cpu-intel
+          common-pc-laptop
+          common-pc-ssd
+          ./nixos/hosts/dad
+        ];
+      };
     };
 
     darwinConfigurations."default" = nix-darwin.lib.darwinSystem {
