@@ -45,10 +45,11 @@
 
   services.home-assistant-docker.enable = true;
 
-  # CPU in power saving after 10 min without input, but still awake: Home Assistant
+  # CPU in power saving after 30 min without input, but still awake: Home Assistant
   # runs here, and suspend would stop it
   services.idle-low-power = {
     enable = true;
+    timeout = 30 * 60;
     screenOff = false; # projector, switched off by hand
   };
 
