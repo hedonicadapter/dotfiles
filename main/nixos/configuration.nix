@@ -23,6 +23,7 @@ in {
     ../nix-modules/xremap.nix
     ../nix-modules/airpods.nix
     ../nix-modules/idle-low-power.nix
+    ../nix-modules/home-assistant.nix
     ./maintenance.nix
   ];
 

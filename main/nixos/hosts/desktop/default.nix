@@ -43,6 +43,8 @@
   # phone); Super+S → A → A (audio menu) connects them
   services.airpods.address = "F8:CB:15:ED:A0:0C";
 
+  services.home-assistant-docker.enable = true;
+
   # CPU in power saving after 10 min without input, but still awake: Home Assistant
   # runs here, and suspend would stop it
   services.idle-low-power = {
