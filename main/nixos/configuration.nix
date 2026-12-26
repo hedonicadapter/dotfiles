@@ -22,6 +22,7 @@ in {
     ../nix-modules/samba.nix
     ../nix-modules/xremap.nix
     ../nix-modules/airpods.nix
+    ../nix-modules/idle-low-power.nix
     ./maintenance.nix
   ];
 
