@@ -43,9 +43,12 @@
   # phone); Super+S → A → A (audio menu) connects them
   services.airpods.address = "F8:CB:15:ED:A0:0C";
 
-  # Screen off and CPU in power saving after 10 min without input, but still awake:
-  # Home Assistant runs here, and suspend would stop it
-  services.idle-low-power.enable = true;
+  # CPU in power saving after 10 min without input, but still awake: Home Assistant
+  # runs here, and suspend would stop it
+  services.idle-low-power = {
+    enable = true;
+    screenOff = false; # projector, switched off by hand
+  };
 
   # Suspend + Wake-on-LAN instead of running 24/7; shared config keeps sleep off for the laptop
   systemd.sleep.settings.Sleep.AllowSuspend = lib.mkForce "yes";
