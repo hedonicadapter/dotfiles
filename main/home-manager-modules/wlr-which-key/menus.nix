@@ -12,6 +12,7 @@
   launch = cmd: "${lib.getExe pkgs.wm} launch ${lib.escapeShellArg cmd}";
 
   airpods = osConfig.services.airpods;
+  idleMode = osConfig.services.idle-low-power;
 
   canSuspend = (osConfig.systemd.sleep.settings.Sleep.AllowSuspend or "yes") != "no";
 
@@ -104,6 +105,12 @@
       key = "s";
       desc = "SUSPEND";
       cmd = "systemctl suspend";
+    }
+    # nix-modules/idle-low-power.nix; otherwise only starts after a while without input
+    ++ lib.optional idleMode.enable {
+      key = "i";
+      desc = "IDLE MODE ON/OFF";
+      cmd = lib.getExe idleMode.toggle;
     };
   };
 

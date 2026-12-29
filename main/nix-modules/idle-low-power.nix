@@ -1,7 +1,8 @@
 # Low-power mode after a stretch without input. The machine stays awake, so
 # background services (Home Assistant) keep running.
 #
-# Only changes the CPU governor/EPP and turns the screen off. Deliberately leaves
+# Only changes the CPU governor/EPP, pauses desktop decoration (cfg.pause) and
+# turns the screen off. Deliberately leaves
 # C-states, PCIe ASPM, amdgpu power features, clocks and voltages alone: 9800X3D +
 # RX 9060 XT crashes are suspected to come from some power setting, not yet known which.
 {
@@ -27,16 +28,27 @@
     '';
   };
 
+  # SIGSTOP rather than stopping the units: the wallpaper's last frame and the
+  # current gamma stay up, and it all carries on where it was. A unit stopped or
+  # restarted while paused still exits: systemd follows SIGTERM with SIGCONT.
+  # One call per unit, so a missing or inactive one doesn't affect the others
+  signalPaused = signal:
+    lib.concatMapStringsSep "\n" (
+      u: "systemctl --user kill --kill-whom=all --signal=${signal} ${lib.escapeShellArg u} || true"
+    )
+    cfg.pause;
+
   enter = pkgs.writeShellApplication {
     name = "idle-low-power-enter";
     runtimeInputs = [pkgs.systemd pkgs.gamemode pkgs.niri];
     text = ''
-      # Gamepad input doesn't count as activity
-      if [[ "$(gamemoded -s)" == *"is active"* ]]; then
+      # Gamepad input doesn't count as activity. By hand it's on purpose
+      if [[ "''${1:-}" != --manual && "$(gamemoded -s)" == *"is active"* ]]; then
         echo "gamemode is active, staying at full power"
         exit 0
       fi
       systemctl start ${unit}
+      ${signalPaused "SIGSTOP"}
       ${lib.optionalString cfg.screenOff "niri msg action power-off-monitors"}
     '';
   };
@@ -45,8 +57,24 @@
     name = "idle-low-power-leave";
     runtimeInputs = [pkgs.systemd pkgs.niri];
     text = ''
+      ${signalPaused "SIGCONT"}
       ${lib.optionalString cfg.screenOff "niri msg action power-on-monitors || true"}
       systemctl stop ${unit}
+    '';
+  };
+  # Turned on by hand it ignores input, and lasts until toggled off or until
+  # the first input after a full timeout away (swayidle's resume)
+  toggle = pkgs.writeShellApplication {
+    name = "idle-low-power-toggle";
+    runtimeInputs = [pkgs.systemd pkgs.libnotify];
+    text = ''
+      if systemctl is-active --quiet ${unit}; then
+        ${lib.getExe leave}
+        notify-send -a "Idle mode" "Idle mode" "Off" || true
+      else
+        ${lib.getExe enter} --manual
+        notify-send -a "Idle mode" "Idle mode" "On" || true
+      fi
     '';
   };
 in {
@@ -65,6 +93,25 @@ in {
       description = "Seconds without input before entering low-power mode.";
     };
 
+    pause = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "anti-sleep-neglector-wallpaper.service" # mpvpaper loops videos and GIFs
+        "anti-sleep-neglector-lifx.service" # polls the bulbs every few seconds
+      ];
+      description = ''
+        User services frozen while in low-power mode. Not for services that
+        listen to the compositor or D-Bus: events would pile up.
+      '';
+    };
+
+    toggle = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      default = toggle;
+      description = "`idle-low-power-toggle`, for the power-menu shortcut.";
+    };
+
     screenOff = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -73,6 +120,8 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    environment.systemPackages = [toggle];
+
     # Active = low power, stopped = normal
     systemd.services.idle-low-power = {
       description = "Low-power CPU policy while the desktop is idle";
@@ -107,8 +156,8 @@ in {
         # swayidle runs its commands through `sh`
         Environment = ["PATH=${lib.makeBinPath [pkgs.bash]}"];
         ExecStart = "${lib.getExe pkgs.swayidle} -w timeout ${toString cfg.timeout} ${lib.getExe enter} resume ${lib.getExe leave}";
-        # Never leave the CPU in low power without a watcher to undo it
-        ExecStopPost = "${pkgs.systemd}/bin/systemctl stop ${unit}";
+        # Never stay in low power without a watcher to undo it
+        ExecStopPost = lib.getExe leave;
         Restart = "on-failure";
         RestartSec = "10s";
       };
