@@ -52,7 +52,7 @@ export default function PowerComponent() {
         />
         <label
           valign={Gtk.Align.CENTER}
-          label={watts.as((w) => (w === null ? "" : `${Math.round(w)} W`))}
+          label={watts.as((w) => (w === null ? "" : `${Math.round(w)}W`))}
         />
       </box>
     </box>
