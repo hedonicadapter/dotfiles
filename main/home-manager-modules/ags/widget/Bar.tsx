@@ -11,6 +11,7 @@ import NotificationsComponent from "./components/Bar/NotificationsComponent";
 import AudioComponent from "./components/Bar/AudioComponent";
 import MediaComponent from "./components/Bar/MediaComponent";
 import TemperatureComponent from "./components/Bar/TemperatureComponent";
+import PowerComponent from "./components/Bar/PowerComponent";
 import BluetoothComponent from "./components/Bar/BluetoothComponent";
 import KeyboardBatteryComponent from "./components/Bar/KeyboardBatteryComponent";
 import KeyboardModeComponent from "./components/Bar/KeyboardModeComponent";
@@ -115,6 +116,9 @@ export default function Bar(gdkmonitor: Gdk.Monitor, index: number) {
           </eventbox>
           <box valign={START} vertical>
             <TemperatureComponent />
+          </box>
+          <box valign={START} vertical>
+            <PowerComponent />
           </box>
           <box valign={START} vertical>
             <KeyboardModeComponent />

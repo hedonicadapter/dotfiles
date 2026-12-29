@@ -354,7 +354,8 @@
           .bluetooth,
           .network,
           .keyboard-battery,
-          .keyboard-mode {
+          .keyboard-mode,
+          .power {
             font-size: 18px;
           }
 
