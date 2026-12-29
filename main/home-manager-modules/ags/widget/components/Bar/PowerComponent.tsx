@@ -7,7 +7,12 @@ const URL = "http://127.0.0.1:8123/api/states/sensor.desktop_power";
 // Long-lived access token, by hand: must not end up in the repo or nix store
 const TOKEN_FILE = "$HOME/.config/home-assistant/token";
 
-// Watts, or null (hidden) without token, plug or Home Assistant
+// Low-power mode (nix-modules/idle-low-power.nix); the unit is active while it's on
+const IDLE_UNIT = "idle-low-power.service";
+
+type Power = { watts: number | null; idle: boolean };
+
+// Null without token, plug or Home Assistant
 function parseWatts(out: string): number | null {
   try {
     const { state, attributes } = JSON.parse(out);
@@ -19,26 +24,41 @@ function parseWatts(out: string): number | null {
   }
 }
 
-const watts = createPoll<number | null>(
-  null,
+// First line: state of the idle unit. Rest: Home Assistant's JSON, if any
+function parsePower(out: string): Power {
+  const [unit, ...json] = out.split("\n");
+  return { watts: parseWatts(json.join("\n")), idle: unit.trim() === "active" };
+}
+
+function text({ watts, idle }: Power): string {
+  return [watts === null ? "" : `${Math.round(watts)}W`, idle ? "IDLE" : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const power = createPoll<Power>(
+  { watts: null, idle: false },
   10000,
   [
     "bash",
     "-c",
     // Header through stdin, so the token isn't visible in the process list
-    `[ -r "${TOKEN_FILE}" ] || exit 0
+    `systemctl is-active ${IDLE_UNIT} || true
+     [ -r "${TOKEN_FILE}" ] || exit 0
      printf 'Authorization: Bearer %s' "$(< "${TOKEN_FILE}")" |
        curl -sf -m 5 -H @- ${URL} || true`,
   ],
-  parseWatts,
+  parsePower,
 );
 
 export default function PowerComponent() {
   return (
     <box
       class="bar-item power"
-      visible={watts.as((w) => w !== null)}
-      tooltipText="Desktop power draw"
+      visible={power.as((p) => text(p) !== "")}
+      tooltipText={power.as((p) =>
+        p.idle ? "Desktop power draw, CPU in low-power mode" : "Desktop power draw",
+      )}
     >
       <box
         class="main"
@@ -52,7 +72,7 @@ export default function PowerComponent() {
         />
         <label
           valign={Gtk.Align.CENTER}
-          label={watts.as((w) => (w === null ? "" : `${Math.round(w)}W`))}
+          label={power.as(text)}
         />
       </box>
     </box>
