@@ -44,6 +44,11 @@
   services.airpods.address = "F8:CB:15:ED:A0:0C";
 
   services.home-assistant-docker.enable = true;
+  # ZBT-2 stick, for the GRILLPLATS plugs
+  services.thread-matter = {
+    enable = true;
+    backboneInterface = "wlp11s0";
+  };
 
   # CPU in power saving after 30 min without input, but still awake: Home Assistant
   # runs here, and suspend would stop it
