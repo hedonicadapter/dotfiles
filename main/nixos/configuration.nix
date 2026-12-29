@@ -24,6 +24,7 @@ in {
     ../nix-modules/airpods.nix
     ../nix-modules/idle-low-power.nix
     ../nix-modules/home-assistant.nix
+    ../nix-modules/thread-matter.nix
     ./maintenance.nix
   ];
 
