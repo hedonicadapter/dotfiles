@@ -1,4 +1,6 @@
 import Gtk from "gi://Gtk?version=3.0";
+import GLib from "gi://GLib?version=2.0";
+import { createComputed } from "ags";
 import { createPoll } from "ags/time";
 
 // Desktop's draw at the wall, from its GRILLPLATS plug via Home Assistant.
@@ -7,10 +9,8 @@ const URL = "http://127.0.0.1:8123/api/states/sensor.desktop_power";
 // Long-lived access token, by hand: must not end up in the repo or nix store
 const TOKEN_FILE = "$HOME/.config/home-assistant/token";
 
-// Low-power mode (nix-modules/idle-low-power.nix); the unit is active while it's on
-const IDLE_UNIT = "idle-low-power.service";
-
-type Power = { watts: number | null; idle: boolean };
+// Exists while low-power mode is on (nix-modules/idle-low-power.nix)
+const IDLE_DIR = "/run/idle-low-power";
 
 // Null without token, plug or Home Assistant
 function parseWatts(out: string): number | null {
@@ -24,40 +24,40 @@ function parseWatts(out: string): number | null {
   }
 }
 
-// First line: state of the idle unit. Rest: Home Assistant's JSON, if any
-function parsePower(out: string): Power {
-  const [unit, ...json] = out.split("\n");
-  return { watts: parseWatts(json.join("\n")), idle: unit.trim() === "active" };
-}
-
-function text({ watts, idle }: Power): string {
+function text(watts: number | null, idle: boolean): string {
   return [watts === null ? "" : `${Math.round(watts)}W`, idle ? "IDLE" : ""]
     .filter(Boolean)
     .join(" ");
 }
 
-const power = createPoll<Power>(
-  { watts: null, idle: false },
+const watts = createPoll<number | null>(
+  null,
   10000,
   [
     "bash",
     "-c",
     // Header through stdin, so the token isn't visible in the process list
-    `systemctl is-active ${IDLE_UNIT} || true
-     [ -r "${TOKEN_FILE}" ] || exit 0
+    `[ -r "${TOKEN_FILE}" ] || exit 0
      printf 'Authorization: Bearer %s' "$(< "${TOKEN_FILE}")" |
        curl -sf -m 5 -H @- ${URL} || true`,
   ],
-  parsePower,
+  parseWatts,
 );
+
+// Own poll, so the label follows the toggle at once
+const idle = createPoll(false, 1000, () =>
+  GLib.file_test(IDLE_DIR, GLib.FileTest.IS_DIR),
+);
+
+const label = createComputed([watts, idle], text);
 
 export default function PowerComponent() {
   return (
     <box
       class="bar-item power"
-      visible={power.as((p) => text(p) !== "")}
-      tooltipText={power.as((p) =>
-        p.idle ? "Desktop power draw, CPU in low-power mode" : "Desktop power draw",
+      visible={label.as((l) => l !== "")}
+      tooltipText={idle.as((on) =>
+        on ? "Desktop power draw, CPU in low-power mode" : "Desktop power draw",
       )}
     >
       <box
@@ -72,7 +72,7 @@ export default function PowerComponent() {
         />
         <label
           valign={Gtk.Align.CENTER}
-          label={power.as(text)}
+          label={label}
         />
       </box>
     </box>

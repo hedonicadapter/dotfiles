@@ -128,6 +128,8 @@ in {
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
+        # /run/idle-low-power exists while active; the AGS bar shows IDLE from it
+        RuntimeDirectory = "idle-low-power";
         ExecStart = "${lib.getExe setCpuPolicy} powersave power";
         ExecStop = "${lib.getExe setCpuPolicy} ${config.powerManagement.cpuFreqGovernor}";
       };
