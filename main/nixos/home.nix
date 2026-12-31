@@ -46,6 +46,7 @@ in {
     })
 
     (import ../home-manager-modules/anti-sleep-neglector/service.nix {inherit outputs inputs config lib pkgs;})
+    ../home-manager-modules/anti-food-neglector/service.nix
     (import ../home-manager-modules/fastfetch/default.nix {inherit outputs;})
 
     (import ../home-manager-modules/spicetify.nix {inherit inputs outputs pkgs;})
@@ -91,6 +92,7 @@ in {
     enable = true;
     wallpapersDir = "${config.home.homeDirectory}/Pictures/wallpapers";
   };
+  services.anti-food-neglector.enable = true;
 
   # programs.matugen.enable = true;
 
