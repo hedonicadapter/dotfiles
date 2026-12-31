@@ -7,9 +7,9 @@
 }: let
   cfg = config.services.anti-food-neglector;
 
-  growl = pkgs.runCommand "stomach-growl.wav" {} ''
-    ${pkgs.python3Minimal}/bin/python3 ${./growl.py} $out
-  '';
+  # A real empty stomach: "Stomach Groaning" by UnderASpell, CC0
+  # https://freesound.org/people/UnderASpell/sounds/696025/
+  growl = ./growl.ogg;
 
   remind = pkgs.writeShellApplication {
     name = "anti-food-neglector";
