@@ -49,7 +49,7 @@
       fi
       systemctl start ${unit}
       ${signalPaused "SIGSTOP"}
-      ${lib.optionalString cfg.screenOff "niri msg action power-off-monitors"}
+      ${lib.optionalString cfg.screenOff "niri msg action power-off-monitors || true"}
     '';
   };
 

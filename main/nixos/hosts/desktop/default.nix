@@ -50,12 +50,14 @@
     backboneInterface = "wlp11s0";
   };
 
-  # CPU in power saving after 30 min without input, but still awake: Home Assistant
-  # runs here, and suspend would stop it
+  # CPU in power saving and HDMI signal off after 30 min without input, but still
+  # awake: Home Assistant runs here, and suspend would stop it
   services.idle-low-power = {
     enable = true;
     timeout = 30 * 60;
-    screenOff = false; # projector, switched off by hand
+    # The projector is switched off by hand, but the GPU keeps sending it a picture:
+    # 10 W with the signal, 5 W without. Set to false if it ever fails to come back
+    screenOff = true;
   };
 
   # Suspend + Wake-on-LAN instead of running 24/7; shared config keeps sleep off for the laptop
