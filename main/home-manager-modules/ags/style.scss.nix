@@ -278,8 +278,12 @@
                 font-weight: 600;
               }
               .summary {
+                padding: 0 6px;
               }
               .time {
+                font-size: 17px;
+              }
+              .count {
                 font-size: 17px;
               }
               .close-button {
@@ -287,13 +291,27 @@
                 padding-right:1px;
               }
             }
+            .image {
+              font-size: 48px;
+              margin: 4px 8px 4px 4px;
+            }
             .body {
               padding-top: 4px;
             }
             .actions {
               padding-bottom: 4px;
               button {
+                margin-right: 8px;
               }
+            }
+            .footer {
+              font-size: 17px;
+              padding: 2px 4px;
+            }
+            .actions button:hover,
+            .footer button:hover {
+              background-color: ${outputs.palette.base05};
+              color: ${outputs.palette.base00};
             }
           }
 
