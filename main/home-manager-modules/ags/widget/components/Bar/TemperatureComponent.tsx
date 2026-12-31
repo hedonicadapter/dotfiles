@@ -1,4 +1,6 @@
 import Gtk from "gi://Gtk?version=3.0";
+import GLib from "gi://GLib?version=2.0";
+import { createState } from "ags";
 import { createPoll } from "ags/time";
 
 const temperature = createPoll(
@@ -45,6 +47,30 @@ const fanRpm = createPoll(
   (out) => Number(out.trim()) || 0,
 );
 
+// Seconds per turn: follows real RPM when known, else temperature
+function turnSeconds(rpm: number, temp: number): number {
+  if (rpm > 0) return rpm < 900 ? 2 : rpm < 1250 ? 1.5 : 1;
+  return temp < 40 ? 2 : temp < 70 ? 1.5 : 1;
+}
+
+// The fan turns in FAN_STEPS steps from a timer. An endless CSS animation keeps
+// GTK's frame clock running on every screen refresh, even between steps; the bar
+// cost 3 W on the GPU that way at 240 Hz
+const FAN_STEPS = 8;
+const [fanStep, setFanStep] = createState(0);
+function turnFan() {
+  setFanStep((fanStep.get() + 1) % FAN_STEPS);
+  const ms = Math.round(
+    (turnSeconds(fanRpm.get(), temperature.get()) * 1000) / FAN_STEPS,
+  );
+  GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, ms, () => {
+    turnFan();
+    return GLib.SOURCE_REMOVE;
+  });
+}
+
+turnFan();
+
 export default function TemperatureComponent() {
   return (
     <box
@@ -71,19 +97,7 @@ export default function TemperatureComponent() {
           class="temperature-label"
         />
         <icon
-          class={fanRpm.as((r) => {
-            // Spin follows real RPM when known, else temperature (CSS)
-            switch (true) {
-              case r <= 0:
-                return "fan";
-              case r < 900:
-                return "fan rpm-slow";
-              case r < 1250:
-                return "fan rpm-mid";
-              default:
-                return "fan rpm-fast";
-            }
-          })}
+          class={fanStep.as((step) => `fan step-${step}`)}
           icon="fan-symbolic"
           valign={Gtk.Align.CENTER}
           halign={Gtk.Align.CENTER}

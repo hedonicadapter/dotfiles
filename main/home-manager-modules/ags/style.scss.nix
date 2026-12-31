@@ -47,11 +47,6 @@
       background: transparent;
     }
 
-    @keyframes spin {
-        from { -gtk-icon-transform: rotate(0turn); }
-        to { -gtk-icon-transform: rotate(1turn); }
-    }
-
     @keyframes blink {
         0% {
           opacity: 1;
@@ -487,10 +482,6 @@
           color: ${outputs.palette.base00};
         }
       }
-
-      .fan {
-        animation: spin 2s steps(8) infinite;
-      }
     }
     .mid {
       color: ${outputs.palette.base0A};
@@ -503,10 +494,6 @@
             background-color: ${outputs.palette.base0C};
             color: ${outputs.palette.base00};
         }
-      }
-
-      .fan {
-        animation: spin 1.5s steps(8) infinite;
       }
     }
     .high {
@@ -526,17 +513,15 @@
         animation: blink 2.55s steps(14) infinite;
       }
       .fan {
-        animation: spin 1s steps(8) infinite, blink 2.55s steps(14) infinite;
+        animation: blink 2.55s steps(14) infinite;
       }
     }
 
     .temperature {
-      @each $name, $dur in (rpm-slow: 2s, rpm-mid: 1.5s, rpm-fast: 1s) {
-        .fan.#{$name} {
-          animation: spin $dur steps(8) infinite;
-        }
-        .high .fan.#{$name} {
-          animation: spin $dur steps(8) infinite, blink 2.55s steps(14) infinite;
+      // Turned by a timer in TemperatureComponent.tsx, not by an animation
+      @for $i from 0 through 7 {
+        .fan.step-#{$i} {
+          -gtk-icon-transform: rotate($i * 0.125turn);
         }
       }
     }
