@@ -9,14 +9,25 @@ const { START, CENTER, END } = Gtk.Align;
 const wp = Wp.get_default();
 const audio = wp?.audio ?? null;
 
-const deviceAddedNotification = (deviceName: string) =>
-  `bash -c 'notify-send "Device added" "${deviceName}" --action=use=use'`;
-const deviceChangedNotification = (deviceName: string) =>
-  `bash -c 'notify-send "Device changed to ${deviceName}"'`;
-const deviceChangeFailedNotification = (deviceName: string) =>
-  `bash -c 'notify-send "Failed setting device to ${deviceName}"'`;
-const deviceRemovedNotification = (deviceName: string) =>
-  `bash -c 'notify-send "Device removed" "${deviceName}"'`;
+// Argument lists, not shell strings: device names can hold quotes
+const deviceAddedNotification = (deviceName: string) => [
+  "notify-send",
+  "--action=use=use",
+  "--",
+  "Device added",
+  deviceName,
+];
+const deviceChangedNotification = (deviceName: string) => [
+  "notify-send",
+  "--",
+  `Device changed to ${deviceName}`,
+];
+const deviceRemovedNotification = (deviceName: string) => [
+  "notify-send",
+  "--",
+  "Device removed",
+  deviceName,
+];
 
 // device-added fires for every device already present when wireplumber is
 // first enumerated, which notified once per device on every startup

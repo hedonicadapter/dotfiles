@@ -9,8 +9,12 @@ export const [toggleBluetoothSettings, setBluetoothSettings] =
   createState(false);
 let discoveryTimeouts: ReturnType<typeof setTimeout>[] = [];
 
-const deviceOperationErrorNotification = (error: any) =>
-  `bash -c 'notify-send "Bluetooth" "${error.toString()}"'`;
+const deviceOperationErrorNotification = (error: any) => [
+  "notify-send",
+  "--",
+  "Bluetooth",
+  error.toString(),
+];
 
 // Astal reports battery as 0..1, or -1 when the device has none
 const deviceLabel = (d: Device, battery: number) =>
