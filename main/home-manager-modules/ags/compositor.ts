@@ -33,4 +33,6 @@ function pick(): Backend {
   return none;
 }
 
-export const { connect, focusWorkspace, loadKeybinds } = pick();
+const backend = pick();
+export const { connect, focusWorkspace, loadKeybinds } = backend;
+export const onHyprland = backend === hyprland;

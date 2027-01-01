@@ -25,7 +25,7 @@ import BluetoothSettingsComponent, {
   setBluetoothSettings,
 } from "./components/Bar/BluetoothSettingsComponent";
 import RecordingComponent from "./components/Bar/RecordingComponent";
-import { focusedOutput } from "../compositor";
+import { focusedOutput, onHyprland } from "../compositor";
 import { reserveBarSpace, screenGap } from "../layout";
 
 export default function Bar(gdkmonitor: Gdk.Monitor, index: number) {
@@ -45,7 +45,9 @@ export default function Bar(gdkmonitor: Gdk.Monitor, index: number) {
       marginRight={gap}
       exclusivity={Astal.Exclusivity.EXCLUSIVE}
       $={(self) => reserveBarSpace(self, monitorName)}
-      keymode={Astal.Keymode.ON_DEMAND}
+      // Hyprland gives an ON_DEMAND bar the keyboard on hover, and while it has
+      // it, new windows don't get focus. Nothing in the bar takes typing
+      keymode={onHyprland ? Astal.Keymode.NONE : Astal.Keymode.ON_DEMAND}
       anchor={
         Astal.WindowAnchor.TOP |
         Astal.WindowAnchor.LEFT |
