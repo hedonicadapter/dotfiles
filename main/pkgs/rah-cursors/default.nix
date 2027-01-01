@@ -2,8 +2,9 @@
 # Builds both formats into one icon dir:
 #   - hyprcursor (manifest.hl + .hlc) for Hyprland
 #   - XCursor (cursors/ + index.theme) for niri, GTK, Xwayland
-# Native PNGs top out at 48px; XCursor gets extra nearest-neighbour upscales so
-# large sizes keep pixel look hyprcursor's `resize_algorithm = none` gave.
+# Native PNGs top out at 48px and neither format scales them: asked for 100,
+# hyprcursor (`resize_algorithm = none`) shows the nearest size it has. So both
+# get extra nearest-neighbour upscales, which keep the pixel look.
 {
   lib,
   stdenvNoCC,
@@ -56,6 +57,22 @@ stdenvNoCC.mkDerivation {
     question_arrow whats_this
     EOF
 
+    # Upscale largest native frames, frame order preserved for animations
+    for dir in hyprcursors/*/; do
+      meta="$dir/meta.hl"
+      sizes=$(sed -nE 's/^define_size *= *//p' "$meta" | tr -d ' ')
+      maxsize=$(cut -d, -f1 <<< "$sizes" | sort -n | tail -1)
+      echo >> "$meta"
+      for target in ${lib.concatMapStringsSep " " toString extraSizes}; do
+        while IFS=, read -r size file delay; do
+          [ "$size" = "$maxsize" ] || continue
+          scaled="''${file%.png}_$target.png"
+          magick "$dir$file" -filter point -resize "''${target}x''${target}!" "PNG32:$dir$scaled"
+          echo "define_size = $target, $scaled, ''${delay:-50}" >> "$meta"
+        done <<< "$sizes"
+      done
+    done
+
     # hyprcursor: compile workspace -> theme_rah/{manifest.hl,hyprcursors/*.hlc}
     hyprcursor-util --create . --output build
     cp -r build/theme_rah/. "$theme/"
@@ -70,25 +87,12 @@ stdenvNoCC.mkDerivation {
 
       # define_size = <size>, <file>, <delay ms>  (delay optional)
       sed -nE 's/^define_size *= *//p' "$meta" | tr -d ' ' > "work/$shape.sizes"
-      maxsize=$(cut -d, -f1 "work/$shape.sizes" | sort -n | tail -1)
 
       while IFS=, read -r size file delay; do
         xh=$(awk -v f="$hx" -v s="$size" 'BEGIN{printf "%d", f*s+0.5}')
         yh=$(awk -v f="$hy" -v s="$size" 'BEGIN{printf "%d", f*s+0.5}')
         echo "$size $xh $yh $dir$file ''${delay:-50}" >> "$cfg"
       done < "work/$shape.sizes"
-
-      # Upscale largest native frames, frame order preserved for animations
-      for target in ${lib.concatMapStringsSep " " toString extraSizes}; do
-        xh=$(awk -v f="$hx" -v s="$target" 'BEGIN{printf "%d", f*s+0.5}')
-        yh=$(awk -v f="$hy" -v s="$target" 'BEGIN{printf "%d", f*s+0.5}')
-        while IFS=, read -r size file delay; do
-          [ "$size" = "$maxsize" ] || continue
-          scaled="work/''${file%.png}_$target.png"
-          magick "$dir$file" -filter point -resize "''${target}x''${target}!" "PNG32:$scaled"
-          echo "$target $xh $yh $scaled ''${delay:-50}" >> "$cfg"
-        done < "work/$shape.sizes"
-      done
 
       xcursorgen "$cfg" "$theme/cursors/$shape"
 
