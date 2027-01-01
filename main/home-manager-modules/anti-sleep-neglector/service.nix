@@ -303,7 +303,7 @@ in {
         };
         maxSeconds = mkOption {
           type = types.ints.positive;
-          default = 60;
+          default = 120;
           description = "Longer videos restart from the beginning instead.";
         };
       };
