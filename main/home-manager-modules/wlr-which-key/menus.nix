@@ -25,6 +25,34 @@
   homeManagerQuery = "home-manager-options.extranix.com";
   clipboardHistoryQuery = "cliphist list | tofi | cliphist decode | wl-copy";
 
+  # rofimoji in tofi: types the pick into the focused window and leaves it on
+  # the clipboard, for apps that drop typed emoji
+  characterPicker = args:
+    lib.escapeShellArgs ([
+        "rofimoji"
+        "--selector"
+        "tofi"
+        "--selector-args"
+        (lib.escapeShellArgs [
+          # By name: tofi.nix sets a font file, which has no fallback, so
+          # every emoji was an empty box
+          "--font=Mx437 DOS/V re. JPN30"
+          # rofimoji asks for fuzzy, where "fire" finds the flag of Ireland
+          "--fuzzy-match=false"
+          "--num-results=10"
+          "--width=40%"
+          "--height=38%"
+          "--margin-left=30%"
+          "--margin-top=31%"
+        ])
+        "--skin-tone" # otherwise a second menu for every hand and person
+        "neutral"
+        "--action"
+        "copy"
+        "type"
+      ]
+      ++ args);
+
   # Restart the desktop's own services: the bar, the circadian chain
   # (period times, then brightness and the wallpaper, which Require it), the
   # colour temperature and the niri helpers. Units not installed on this
@@ -307,7 +335,12 @@
       {
         key = "e";
         desc = "EMOJI PICKER";
-        cmd = "rofimoji --selector tofi";
+        cmd = characterPicker [];
+      }
+      {
+        key = "k";
+        desc = "KAOMOJI PICKER";
+        cmd = characterPicker ["--prompt" "(^o^) " "--files" "kaomoji"];
       }
       {
         key = "y";
