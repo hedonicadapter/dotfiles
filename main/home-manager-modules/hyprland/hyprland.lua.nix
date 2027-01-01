@@ -129,6 +129,20 @@ in ''
     hl.dispatch(hl.dsp.exec_cmd("obsidian", { workspace = "5 silent" }))
   end)
 
+  -- `wm launch` opens windows with "silent", which keeps Hyprland off their
+  -- workspace but also never focuses them. Focus them when still looking at it
+  hl.on("window.open", function(w)
+    local launched = false
+    for _, tag in ipairs(w.tags) do
+      -- Tags set by rules get a trailing *
+      if tag == "launched*" then launched = true end
+    end
+    local active = hl.get_active_workspace()
+    if launched and active and w.workspace and w.workspace.id == active.id then
+      hl.dispatch(hl.dsp.focus({ window = w }))
+    end
+  end)
+
   hl.on("window.close", function()
     hl.exec_cmd(${lua session.sounds.windowClose})
   end)

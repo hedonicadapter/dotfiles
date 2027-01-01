@@ -201,12 +201,14 @@ launch() {
     setsid -f "${BASH_SOURCE[0]}" _follow-niri "$ws" "$cmd" </dev/null >/dev/null 2>&1
     ;;
   hyprland)
-    # Exec rules track the launched process; silent keeps focus where it is.
+    # Exec rules track the launched process; silent stays off a
+    # workspace left in the meantime. It also skips focusing the window, so the
+    # tag has hyprland.lua do that if its workspace is still the active one.
     # The command goes in a Lua long string with a level it doesn't contain
     ws=$(hyprctl -j activeworkspace | jq -er '.id')
     local eq=
     while [[ $cmd == *"]$eq]"* ]]; do eq+="="; done
-    hypr_eval "hl.dispatch(hl.dsp.exec_cmd([${eq}[$cmd]${eq}], { workspace = \"$ws silent\" }))"
+    hypr_eval "hl.dispatch(hl.dsp.exec_cmd([${eq}[$cmd]${eq}], { workspace = \"$ws silent\", tag = \"+launched\" }))"
     ;;
   esac
 }
