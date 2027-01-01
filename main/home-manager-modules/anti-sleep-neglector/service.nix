@@ -291,6 +291,22 @@ in {
           Seconds between wallpaper changes within the current circadian period.
         '';
       };
+      pingPong = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = ''
+            Play videos forwards then backwards, so they loop without a jump. Each
+            is converted once, into ~/.cache/anti-sleep-neglector/pingpong. Files
+            named like rain.loop.mp4 already loop and are left alone. Not for GIFs.
+          '';
+        };
+        maxSeconds = mkOption {
+          type = types.ints.positive;
+          default = 60;
+          description = "Longer videos restart from the beginning instead.";
+        };
+      };
     };
   };
 
@@ -806,6 +822,8 @@ in {
               })
               pkgs.wm
               pkgs.mpvpaper
+              pkgs.util-linux
+              (pkgs.callPackage ./pingpong-video.nix {})
               pkgs.ffmpeg-headless
             ]}
 
@@ -918,6 +936,74 @@ in {
                 else if (upscale > 1.34) print "video-unscaled=yes"
                 else                    print "video-unscaled=no panscan=1.0"
               }'
+            }
+
+            PINGPONG_DIR="''${XDG_CACHE_HOME:-$HOME/.cache}/anti-sleep-neglector/pingpong"
+            mkdir -p "$PINGPONG_DIR"
+            # Conversions cut off when the service last stopped
+            rm -rf "$PINGPONG_DIR"/*.tmp
+
+            # Where the back-and-forth copy of $1 goes; an edited file gets a new one
+            pingpong_path() {
+              local sum
+              sum=$(echo "$1:$(stat -c %Y "$1")" | sha256sum)
+              echo "$PINGPONG_DIR/''${sum%% *}.mp4"
+            }
+
+            wants_pingpong() {
+              ${boolToString config.services.anti-sleep-neglector-wallpaper.pingPong.enable} || return 1
+              is_video "$1" || return 1
+              [[ "''${1,,}" == *.loop.* ]] && return 1
+              local seconds
+              seconds=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null)
+              seconds=''${seconds%.*}
+              [[ $seconds =~ ^[0-9]+$ ]] &&
+                (( seconds < ${toString config.services.anti-sleep-neglector-wallpaper.pingPong.maxSeconds} ))
+            }
+
+            # Copies whose original was deleted or edited
+            prune_pingpong() {
+              local file copy
+              local -A wanted=()
+              while IFS= read -r file; do
+                wanted[$(pingpong_path "$file")]=1
+              done < <(find "$WALLPAPERS_DIR" -maxdepth 1 -type f)
+              for copy in "$PINGPONG_DIR"/*.mp4; do
+                [[ -n "''${wanted[$copy]:-}" ]] || rm -f "$copy"
+              done
+            }
+
+            # $1: wallpaper. Shows its back-and-forth copy if there is one.
+            play_wallpaper() {
+              local file scaling
+              file=$(pingpong_path "$1")
+              if ! [[ -e "$file" ]] || ! wants_pingpong "$1"; then
+                file=$1
+              fi
+              scaling=$(wallpaper_scaling "$file")
+              echo "Scaling for $file: $scaling"
+
+              pkill -x mpvpaper || true
+
+              # mpv shows images, GIFs and videos alike; swww sheared images on
+              # scaled outputs (4K at 1.5). -o lines become an mpv config file, so
+              # no leading dashes; '#' must be quoted there. Bars in base00;
+              # stills stay up instead of ending
+              nohup mpvpaper -o "no-audio loop-file=inf image-display-duration=inf hwdec=auto $scaling background-color=\"#${removeHash outputs.palette.base00}\"" \
+                ALL "$file" </dev/null >>/tmp/anti-sleep-neglector-wallpaper.log 2>&1 &
+            }
+
+            # Runs in the background. Converts $1, then switches to the result if $1
+            # is still the wallpaper. One at a time: 4K takes a while.
+            make_pingpong() {
+              local copy
+              copy=$(pingpong_path "$1")
+              exec 9>"$PINGPONG_DIR/lock"
+              flock 9
+              if ! [[ -e "$copy" ]]; then
+                nice -n 19 pingpong-video "$1" "$copy" 9>&- || return
+                [[ "$(cat "$PINGPONG_DIR/current")" == "$1" ]] && play_wallpaper "$1" 9>&-
+              fi
             }
 
             # Keyed by "path:mtime" so magick only runs on new or modified files.
@@ -1040,17 +1126,13 @@ in {
                   if [[ -n "$selected_wallpaper" && "$selected_wallpaper" != "''${current_wallpaper:-}" ]]; then
                     current_wallpaper=$selected_wallpaper
 
-                    pkill -x mpvpaper || true
+                    echo "$selected_wallpaper" > "$PINGPONG_DIR/current"
+                    play_wallpaper "$selected_wallpaper"
 
-                    scaling=$(wallpaper_scaling "$selected_wallpaper")
-                    echo "Scaling for $selected_wallpaper: $scaling"
-
-                    # mpv shows images, GIFs and videos alike; swww sheared images on
-                    # scaled outputs (4K at 1.5). -o lines become an mpv config file, so
-                    # no leading dashes; '#' must be quoted there. Bars in base00;
-                    # stills stay up instead of ending
-                    nohup mpvpaper -o "no-audio loop-file=inf image-display-duration=inf hwdec=auto $scaling background-color=\"#${removeHash outputs.palette.base00}\"" \
-                      ALL "$selected_wallpaper" </dev/null >>/tmp/anti-sleep-neglector-wallpaper.log 2>&1 &
+                    prune_pingpong
+                    if wants_pingpong "$selected_wallpaper"; then
+                      make_pingpong "$selected_wallpaper" &
+                    fi
                   fi
                 fi
 
