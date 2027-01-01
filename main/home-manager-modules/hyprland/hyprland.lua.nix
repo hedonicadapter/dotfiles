@@ -265,6 +265,10 @@ ${optionalString (screenShader != null) ''
   -- hl.animation({ leaf = "border",      enabled = true, speed = 3.5,  bezier = "fade" })
   -- hl.animation({ leaf = "borderangle", enabled = true, speed = 11.5, bezier = "easeOutBack" })
 
+  -- Maximized windows fill everything below the bar, like niri's
+  -- maximize-window-to-edges; the AGS bar and frame move out to the edge
+  hl.workspace_rule({ workspace = "f[1]", gaps_out = 0, no_border = true })
+
   hl.workspace_rule({ workspace = "1",  default_name = "main" })
   hl.workspace_rule({ workspace = "2",  default_name = "misc" })
   hl.workspace_rule({ workspace = "3",  default_name = "misc" })
@@ -296,6 +300,7 @@ ${optionalString (screenShader != null) ''
   hl.bind(mainMod .. " + W", hl.dsp.window.close(), { description = "Close window" })
   hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.float(), { description = "Toggle floating" })
   hl.bind(mainMod .. " + M", hl.dsp.window.fullscreen({ mode = "maximized" }), { description = "Maximize" })
+  hl.bind(mainMod .. " + SHIFT + M", hl.dsp.window.fullscreen({ mode = "fullscreen" }), { description = "Fullscreen" })
 
   -- Focus in direction; flash that screen edge if focused window didn't change
   local edge_side = { l = "left", r = "right", u = "top", d = "bottom" }

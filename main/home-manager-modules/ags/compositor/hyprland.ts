@@ -75,10 +75,15 @@ function publish() {
   }
   publishOffscreen(byOutput);
 
-  // Hyprland's maximize is a fullscreen mode, so hasFullscreen covers both
+  // Maximize is a fullscreen mode too, so anything above 0 fills the output.
+  // From the windows: on "fullscreen" events AstalHyprland refreshes only
+  // those, and workspace.hasFullscreen stays stale
+  const filling = new Set(
+    hypr.clients.filter((c) => c.fullscreen > 0).map((c) => c.workspace?.id),
+  );
   publishFillingOutputs(
     hypr.monitors
-      .filter((m) => m.activeWorkspace?.hasFullscreen)
+      .filter((m) => filling.has(m.activeWorkspace?.id))
       .map((m) => m.name),
   );
 
