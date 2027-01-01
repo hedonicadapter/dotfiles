@@ -1,5 +1,5 @@
+# CRT look for Hyprland. Colour temperature and dimming are sunsetr's job.
 {
-  temp,
   glowStrength,
   glowRadius,
   scanlineFrequency,
@@ -10,13 +10,14 @@
   ...
 }: let
   frag = ''
+    #version 300 es
+    // Must match Hyprland's vertex shader version and be the first line, or it won't link
     precision highp float;
-    varying vec2 v_texcoord;
+    in vec2 v_texcoord;
+    out vec4 fragColor;
 
     uniform sampler2D tex;
     uniform float time;
-
-    const float COLOR_TEMPERATURE = ${builtins.toString temp};
 
     const float GLOW_STRENGTH = ${builtins.toString glowStrength};
     const float GLOW_RADIUS = ${builtins.toString glowRadius};
@@ -28,21 +29,6 @@
 
     const float BRIGHTNESS = ${builtins.toString brightness};
     const float CONTRAST = ${builtins.toString contrast};
-
-    // Color Temperature to RGB conversion function
-    vec3 colorTemperatureToRGB(const in float temperature) {
-        mat3 m = (temperature <= 6500.0) ? mat3(vec3(0.0, -2902.1955373783176, -8257.7997278925690),
-                                                vec3(0.0, 1669.5803561666639, 2575.2827530017594),
-                                                vec3(1.0, 1.3302673723350029, 1.8993753891711275)) :
-                                           mat3(vec3(1745.0425298314172, 1216.6168361476490, -8257.7997278925690),
-                                                vec3(-2666.3474220535695, -2173.1012343082230, 2575.2827530017594),
-                                                vec3(0.55995389139931482, 0.70381203140554553, 1.8993753891711275));
-        return mix(
-            clamp(vec3(m[0] / (vec3(clamp(temperature, 1000.0, 40000.0)) + m[1]) + m[2]), vec3(0.0), vec3(1.0)),
-            vec3(1.0),
-            smoothstep(1000.0, 0.0, temperature)
-        );
-    }
 
     void main() {
         vec2 tc = vec2(v_texcoord.x, v_texcoord.y);
@@ -69,9 +55,9 @@
         vec2 b_tc = tc - vec2(0.001, 0.0);
 
         vec4 color;
-        color.r = texture2D(tex, r_tc).r;
-        color.g = texture2D(tex, g_tc).g;
-        color.b = texture2D(tex, b_tc).b;
+        color.r = texture(tex, r_tc).r;
+        color.g = texture(tex, g_tc).g;
+        color.b = texture(tex, b_tc).b;
         color.a = 1.0;
 
         // Add scanlines
@@ -93,24 +79,13 @@
         float lines = sin((tc.y + time * 0.1) * 40.0) * 0.02;
         color.rgb *= 1.0 - lines;
 
-        // Apply color temperature
-        color.rgb *= colorTemperatureToRGB(COLOR_TEMPERATURE);
-
-        // Apply retro orange color transformation
-        vec3 retroColor = vec3(
-            color.r * 1.1,  // Boost the red channel
-            color.g * 1.0,  // Keep the green channel as is
-            color.b * 0.9   // Reduce the blue channel
-        );
-        color.rgb = retroColor;
-
         // Glow
         vec3 glow = vec3(0.0);
         float samples = 0.0;
         for (float x = -2.0; x <= 2.0; x += 1.0) {
             for (float y = -2.0; y <= 2.0; y += 1.0) {
                 vec2 offset = vec2(x, y) * GLOW_RADIUS;
-                glow += texture2D(tex, tc + offset).rgb;
+                glow += texture(tex, tc + offset).rgb;
                 samples += 1.0;
             }
         }
@@ -127,7 +102,7 @@
         // Apply brightness & contrast
         color.rgb = (color.rgb - 0.5) * CONTRAST + 0.5 + BRIGHTNESS;
 
-        gl_FragColor = color;
+        fragColor = color;
     }
   '';
 in

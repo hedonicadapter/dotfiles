@@ -32,7 +32,7 @@
   users.users.hedonicadapter.extraGroups = ["video" "render"];
   environment.systemPackages = [pkgs.comfyui];
 
-  # Projector colour and dimming follow the LIFX "home" group (niri)
+  # Projector colour and dimming follow the LIFX "home" group
   home-manager.users.hedonicadapter.services.anti-sleep-neglector-lifx.enable = true;
   # Bulbs answer broadcasts from their own IP, which conntrack never matches
   networking.firewall.allowedUDPPorts = [

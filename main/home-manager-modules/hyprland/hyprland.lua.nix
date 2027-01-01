@@ -5,6 +5,8 @@
   pkgs,
   # home-manager-modules/compositor
   session,
+  # Store path of the CRT shader, or null
+  screenShader ? null,
   ...
 }: let
   inherit (lib) boolToString concatMapStringsSep concatStringsSep mapAttrsToList optional optionalString;
@@ -203,7 +205,11 @@ in ''
       dim_strength = 0.3,
 
       rounding = 0,
+${optionalString (screenShader != null) ''
 
+      -- colour and dimming come from sunsetr, see anti-sleep-neglector
+      screen_shader = ${lua "${screenShader}"},
+''}
       blur = { enabled = false },
       shadow = { enabled = false },
     },

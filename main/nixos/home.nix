@@ -228,7 +228,10 @@ in {
     systemd.enable = true;
     systemd.variables = ["--all"];
     configType = "lua";
-    extraConfig = import ../home-manager-modules/hyprland/hyprland.lua.nix {inherit outputs lib inputs pkgs session;};
+    extraConfig = import ../home-manager-modules/hyprland/hyprland.lua.nix {
+      inherit outputs lib inputs pkgs session;
+      screenShader = config.services.anti-sleep-neglector-gamma.crt-effect.shader;
+    };
     plugins = [
       #  TODO: marked broken
       # pkgs.hyprlandPlugins.hyprfocus

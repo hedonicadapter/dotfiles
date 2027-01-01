@@ -10,11 +10,6 @@
 with lib; let
   removeHash = hex: builtins.substring 1 (builtins.stringLength hex - 1) hex;
 
-  shaderDir = "${config.home.homeDirectory}/.config/anti-sleep-neglector/shaders";
-
-  # hyprctl lives in the hyprland package
-  hyprlandPkg = config.wayland.windowManager.hyprland.package or pkgs.hyprland;
-
   # Defines refresh_circadian_vars, which (re)reads the period times published by
   # anti-sleep-neglector.service into the systemd user environment. Callers must
   # invoke it — long-running consumers re-invoke it so values don't go stale.
@@ -164,7 +159,7 @@ in {
               mkOption {
                 type = types.ints.between 10 200;
                 inherit default;
-                description = "sunsetr gamma percentage for the ${period} period (100 = unchanged). niri only.";
+                description = "sunsetr gamma percentage for the ${period} period (100 = unchanged).";
               }) {
               dawn = 95;
               first_light = 90;
@@ -175,12 +170,23 @@ in {
             };
         };
         default = {};
-        description = "Per-period display brightness applied by sunsetr under niri";
+        description = "Per-period display brightness applied by sunsetr";
       };
 
       crt-effect = mkOption {
         type = types.submodule {
           options = {
+            enable = mkOption {
+              type = types.bool;
+              default = true;
+              description = "CRT screen shader on Hyprland; niri has no screen shaders.";
+            };
+            # The shader file, for hyprland.lua.nix
+            shader = mkOption {
+              type = types.nullOr types.path;
+              default = null;
+              internal = true;
+            };
             glowStrength = mkOption {
               type = types.float;
               default = 0.12;
@@ -220,7 +226,7 @@ in {
         type = types.bool;
         default = false;
         description = ''
-          Whether to make sunsetr follow a LIFX group (niri only): bulb kelvin sets the
+          Whether to make sunsetr follow a LIFX group: bulb kelvin sets the
           colour temperature, bulb brightness the dimming, averaged over the bulbs that
           are on (all of them if none is). Per-period presets resume when the bulbs stop
           answering. Needs UDP `port` open in the NixOS firewall.
@@ -499,7 +505,6 @@ in {
               pkgs.brightnessctl
               pkgs.systemd
               pkgs.sunsetr
-              hyprlandPkg
             ]}
 
             set -x
@@ -549,11 +554,6 @@ in {
                 echo $(( max_brightness * brightness_percent / 100 ))
             }
 
-            # Hyprland only. Lua config: `hyprctl keyword` is gone, eval sets options
-            set_shader() {
-              hyprctl eval "hl.config({ decoration = { screen_shader = \"$1\" } })"
-            }
-
             # anti-sleep-neglector-lifx touches this while its bulbs answer
             lifx_owns_sunsetr() {
               local marker="$XDG_RUNTIME_DIR/anti-sleep-neglector-lifx"
@@ -561,16 +561,12 @@ in {
                 [ $(( $(date +%s) - $(stat -c %Y "$marker") )) -lt ${toString (6 * config.services.anti-sleep-neglector-lifx.interval)} ]
             }
 
-            # sunsetr preset where its service runs (niri), else the Hyprland shader.
             # Never call `sunsetr preset` without a running instance: it would start
             # sunsetr in the foreground here. Same name twice toggles back to default.
             set_period() {
-              if systemctl --user is-active -q sunsetr.service; then
-                lifx_owns_sunsetr && return
-                [ "$(sunsetr preset active)" = "$1" ] || timeout 10 sunsetr preset "$1"
-              else
-                set_shader "${shaderDir}/$1.frag"
-              fi
+              systemctl --user is-active -q sunsetr.service || return 0
+              lifx_owns_sunsetr && return
+              [ "$(sunsetr preset active)" = "$1" ] || timeout 10 sunsetr preset "$1"
             }
 
             # Fallback if no branch matches (clock skew, malformed period times)
@@ -692,24 +688,6 @@ in {
       home.file =
         builtins.listToAttrs (
           builtins.map (periodName: {
-            name = ".config/anti-sleep-neglector/shaders/${periodName}.frag";
-            value = {
-              text = import ./template.frag.nix {
-                temp = toString (config.services.anti-sleep-neglector-gamma.periods.${periodName});
-                glowStrength = config.services.anti-sleep-neglector-gamma.crt-effect.glowStrength;
-                glowRadius = config.services.anti-sleep-neglector-gamma.crt-effect.glowRadius;
-                scanlineFrequency = config.services.anti-sleep-neglector-gamma.crt-effect.scanlineFrequency;
-                scanlineIntensity = config.services.anti-sleep-neglector-gamma.crt-effect.scanlineIntensity;
-                curvatureStrength = config.services.anti-sleep-neglector-gamma.crt-effect.curvatureStrength;
-                brightness = config.services.anti-sleep-neglector-gamma.crt-effect.brightness;
-                contrast = config.services.anti-sleep-neglector-gamma.crt-effect.contrast;
-              };
-            };
-          })
-          periodNames
-        )
-        // builtins.listToAttrs (
-          builtins.map (periodName: {
             name = ".config/sunsetr/presets/${periodName}/sunsetr.toml";
             value.source = sunsetrConfig periodName;
           })
@@ -718,14 +696,19 @@ in {
         # Used until the monitor picks a preset
         // {".config/sunsetr/sunsetr.toml".source = sunsetrConfig "solar_noon";};
 
-      # niri has no screen shaders; sunsetr sets temperature and gamma over
-      # wlr-gamma-control instead. Hyprland keeps the shader.
+      services.anti-sleep-neglector-gamma.crt-effect.shader =
+        if cfg.crt-effect.enable
+        then pkgs.writeText "crt.frag" (import ./template.frag.nix cfg.crt-effect)
+        else null;
+
+      # Sets temperature and gamma over wlr-gamma-control
       systemd.user.services.sunsetr = {
         Unit = {
           Description = "Per-period colour temperature and dimming for anti-sleep-neglector";
           PartOf = ["graphical-session.target"];
           After = ["graphical-session.target"];
-          ConditionEnvironment = "NIRI_SOCKET";
+          # Either one: "|" makes them alternatives
+          ConditionEnvironment = ["|NIRI_SOCKET" "|HYPRLAND_INSTANCE_SIGNATURE"];
         };
         Service = {
           ExecStart = "${pkgs.sunsetr}/bin/sunsetr";
@@ -742,7 +725,8 @@ in {
           Description = "Follow LIFX group ${lifx.group} with sunsetr";
           PartOf = ["graphical-session.target"];
           After = ["graphical-session.target" "sunsetr.service"];
-          ConditionEnvironment = "NIRI_SOCKET";
+          # Either one: "|" makes them alternatives
+          ConditionEnvironment = ["|NIRI_SOCKET" "|HYPRLAND_INSTANCE_SIGNATURE"];
         };
         Service = {
           ExecStart = "${lifxSync}/bin/anti-sleep-neglector-lifx";
