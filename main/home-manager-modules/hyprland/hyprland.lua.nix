@@ -96,10 +96,10 @@
     Alt = "ALT";
   };
   workspaceAction = {
-    focusWindowOrWorkspaceDown = ''focus_window_or_workspace("d")'';
-    focusWindowOrWorkspaceUp = ''focus_window_or_workspace("u")'';
-    moveWindowOrToWorkspaceDown = ''move_window_or_to_workspace("d")'';
-    moveWindowOrToWorkspaceUp = ''move_window_or_to_workspace("u")'';
+    focusWindowOrWorkspaceRight = ''focus_window_or_workspace("r")'';
+    focusWindowOrWorkspaceLeft = ''focus_window_or_workspace("l")'';
+    moveWindowOrToWorkspaceRight = ''move_window_or_to_workspace("r")'';
+    moveWindowOrToWorkspaceLeft = ''move_window_or_to_workspace("l")'';
   };
   workspaceBind = b: let
     keys = concatStringsSep " + " (map (mod: mods.${mod}) b.mods ++ [b.key]);
@@ -229,6 +229,12 @@ in ''
       -- vrr = 2,
     },
 
+    cursor = {
+      -- Draw the cursor into each frame. On its own hardware plane it kept
+      -- vanishing until the mouse moved
+      no_hardware_cursors = 1,
+    },
+
     opengl = {
       nvidia_anti_flicker = false,
     },
@@ -301,14 +307,14 @@ in ''
     end
   end
 
-  hl.bind(mainMod .. " + H", focus_or_flash("l"), { description = "Focus left" })
-  hl.bind(mainMod .. " + L", focus_or_flash("r"), { description = "Focus right" })
-  -- J/K: workspaces, rendered from compositor/workspace-binds.nix below
+  hl.bind(mainMod .. " + K", focus_or_flash("u"), { description = "Focus up" })
+  hl.bind(mainMod .. " + J", focus_or_flash("d"), { description = "Focus down" })
+  -- H/L: windows and workspaces, rendered from compositor/workspace-binds.nix below
 
   hl.bind(mainMod .. " + up", hl.dsp.window.cycle_next(), { description = "Cycle windows" })
 
-  hl.bind(mainMod .. " + SHIFT + H", hl.dsp.window.move({ direction = "l" }), { description = "Move left" })
-  hl.bind(mainMod .. " + SHIFT + L", hl.dsp.window.move({ direction = "r" }), { description = "Move right" })
+  hl.bind(mainMod .. " + SHIFT + K", hl.dsp.window.move({ direction = "u" }), { description = "Move up" })
+  hl.bind(mainMod .. " + SHIFT + J", hl.dsp.window.move({ direction = "d" }), { description = "Move down" })
 
   hl.bind(mainMod .. " + CTRL + H", hl.dsp.window.resize({ x = -30, y = 0, relative = true }), { repeating = true, description = "Narrower" })
   hl.bind(mainMod .. " + CTRL + L", hl.dsp.window.resize({ x = 30, y = 0, relative = true }), { repeating = true, description = "Wider" })
@@ -325,10 +331,10 @@ in ''
     hl.bind(mainMod .. " + SHIFT + " .. key, hs.dsp.window.move({ workspace = i, follow = true }), { description = "Move to workspace " .. i })
   end
 
-  -- J/K: window below/above, else the next/previous workspace on this monitor
+  -- L/H: window right/left, else the next/previous workspace on this monitor
   -- (hyprsplit, no wrapping), landing on its last focused window. Flash the
   -- edge when there's neither. hs.dsp.* return functions: call them directly
-  local function workspace_step(dir) return dir == "d" and "+1" or "-1" end
+  local function workspace_step(dir) return dir == "r" and "+1" or "-1" end
   local function focus_window_or_workspace(dir)
     local function focused()
       local w = hl.get_active_window()
@@ -346,7 +352,7 @@ in ''
     end
   end
 
-  -- Shift+J/K: move the window down/up when something is there to move past
+  -- Shift+L/H: move the window right/left when something is there to move past
   -- (probed by focusing that way and back), else to the next/previous workspace
   local function move_window_or_to_workspace(dir)
     return function()
