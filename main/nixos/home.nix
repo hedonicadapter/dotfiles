@@ -79,6 +79,7 @@ in {
       sunset = 5000.0;
     };
     crt-effect = {
+      enable = false;
       glowStrength = 0.52;
       glowRadius = 0.001;
       scanlineFrequency = 1500.0;
