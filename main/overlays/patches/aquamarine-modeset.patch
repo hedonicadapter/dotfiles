@@ -1,0 +1,69 @@
+Backports of two aquamarine fixes, for versions before 0.13.0:
+  e68b800 drm: attach a right-sized swapchain buffer on modeset commits (#330)
+  6f406e8 drm: clear stale color state on modeset (#297)
+
+diff --git a/src/backend/drm/DRM.cpp b/src/backend/drm/DRM.cpp
+index 0ae0434..348b7c9 100644
+--- a/src/backend/drm/DRM.cpp
++++ b/src/backend/drm/DRM.cpp
+@@ -2027,11 +2027,37 @@ bool Aquamarine::CDRMOutput::commitState(bool onlyTest) {
+     else
+         data.calculateMode(connector);
+ 
+-    if ((data.modeset && STATE.ctm != Mat3x3()) || (COMMITTED & COutputState::eOutputStateProperties::AQ_OUTPUT_STATE_CTM))
++    // A modeset commit must carry a buffer sized for the new mode: the atomic path
++    // derives the plane geometry from it (and legacy SetCrtc has the same requirement),
++    // so drivers without plane scaling (e.g. virtio-gpu) reject stale-size buffers,
++    // making larger modes unreachable.
++    // If the consumer already reconfigured the swapchain to the new size, attach a fresh buffer from it.
++    bool acquiredModesetBuffer = false;
++    if (data.modeset && data.mainFB && swapchain && data.mainFB->buffer->size != MODE->pixelSize && swapchain->currentOptions().size == MODE->pixelSize) {
++        if (auto newBuf = swapchain->next(nullptr); newBuf) {
++            if (auto newFB = CDRMFB::create(newBuf, backend, nullptr); newFB && !newFB->dead) {
++                data.mainFB           = newFB;
++                acquiredModesetBuffer = true;
++            } else
++                swapchain->rollback();
++        }
++    }
++
++    // always re-send CTM on modeset, identity included, otherwise a stale matrix
++    // left by a previous compositor (e.g. kwin's color management) survives our
++    // session. prepareConnector builds a real identity blob when STATE.ctm is
++    // identity, so we never send blob_id=0 (which some drivers mishandle, see #256).
++    // (see #127)
++    if (data.modeset || (COMMITTED & COutputState::eOutputStateProperties::AQ_OUTPUT_STATE_CTM))
+         data.ctm = STATE.ctm;
+ 
+     bool ok = connector->commitState(data);
+ 
++    // a buffer acquired only to validate/attempt the modeset isn't consumed by the
++    // consumer: rewind the swapchain so the acquire cursor stays in sync with it.
++    if (acquiredModesetBuffer && (onlyTest || !ok))
++        swapchain->rollback();
++
+     if (!ok && !data.modeset && !connector->commitTainted) {
+         // attempt to re-modeset, however, flip a tainted flag if the modesetting fails
+         // to avoid doing this over and over.
+diff --git a/src/backend/drm/impl/Atomic.cpp b/src/backend/drm/impl/Atomic.cpp
+index 1305b3c..8aa1ae6 100644
+--- a/src/backend/drm/impl/Atomic.cpp
++++ b/src/backend/drm/impl/Atomic.cpp
+@@ -369,10 +369,15 @@ bool Aquamarine::CDRMAtomicImpl::prepareConnector(Hyprutils::Memory::CSharedPoin
+         return false;
+     };
+ 
+-    if (STATE.committed & COutputState::AQ_OUTPUT_STATE_GAMMA_LUT)
++    // re-send gamma/degamma on modeset so a previous compositor's lut does not
++    // bleed into our session. an empty STATE.gammaLut produces a zero blob, which
++    // clears the kernel state. only ride the modeset path when the prop actually
++    // exists, otherwise we'd log a spurious "no gamma_lut prop" error per modeset.
++    // (see #127)
++    if ((data.modeset && connector->crtc->props.values.gamma_lut) || (STATE.committed & COutputState::AQ_OUTPUT_STATE_GAMMA_LUT))
+         data.atomic.gammad = prepareGammaBlob(connector->crtc->props.values.gamma_lut, STATE.gammaLut, &data.atomic.gammaLut);
+ 
+-    if (STATE.committed & COutputState::AQ_OUTPUT_STATE_DEGAMMA_LUT)
++    if ((data.modeset && connector->crtc->props.values.degamma_lut) || (STATE.committed & COutputState::AQ_OUTPUT_STATE_DEGAMMA_LUT))
+         data.atomic.degammad = prepareGammaBlob(connector->crtc->props.values.degamma_lut, STATE.degammaLut, &data.atomic.degammaLut);
+ 
+     if (data.ctm.has_value() && (data.modeset || (STATE.committed & COutputState::AQ_OUTPUT_STATE_CTM))) {
